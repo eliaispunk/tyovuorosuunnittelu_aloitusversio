@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Työvuorosuunnittelu</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">HENKILÖSTÖHALLINTO / SUUNNITTELU</p>
+        <h1>Työvuorosuunnittelu</h1>
+      </div>
+      <div class="period">
+        <label for="startDate">Jakson aloituspäivä</label>
+        <input id="startDate" type="date" />
+      </div>
+    </header>
+
+    <main>
+      <section class="toolbar">
+        <div>
+          <h2>Työvuorolista</h2>
+          <p class="muted">
+            21 päivän suunnittelujakso · Muutokset tallentuvat tähän selaimeen.
+          </p>
+        </div>
+        <div class="actions">
+          <button id="validateBtn" class="button secondary">
+            Tarkista lista
+          </button>
+          <button id="aiBtn" class="button primary">Luo AI-ehdotus</button>
+        </div>
+      </section>
+
+      <section class="stats" id="stats"></section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h3>Työvuorot</h3>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="table-wrap">
+          <table id="scheduleTable"></table>
+        </div>
+      </section>
+
+      <section class="lower-grid">
+        <section class="panel">
+          <div class="panel-heading">
+            <h3>Lisää tai muokkaa vuoroa</h3>
+          </div>
+          <form id="shiftForm" class="form-grid">
+            <label
+              >Työntekijä<select id="employeeSelect" required></select
+            ></label>
+            <label
+              >Päivämäärä<input id="shiftDate" type="date" required
+            /></label>
+            <label
+              >Osasto<select id="departmentSelect" required></select
+            ></label>
+            <label
+              >Vuorokoodi<select id="shiftCodeSelect" required></select
+            ></label>
+            <div class="form-actions">
+              <button class="button primary" type="submit">
+                Tallenna vuoro
+              </button>
+              <button class="button secondary" type="button" id="clearFormBtn">
+                Tyhjennä
+              </button>
+            </div>
+            <p class="muted form-note" id="formMessage">
+              Valitse tiedot ja tallenna vuoro.
+            </p>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <h3>Tarkistukset</h3>
+            <span class="muted" id="issueCount">Ei tarkistettu</span>
+          </div>
+          <ul id="issues" class="issues">
+            <li class="empty">
+              Paina ”Tarkista lista”, niin näet mahdolliset ongelmat.
+            </li>
+          </ul>
+        </section>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h3>Esimerkkiorganisaatio</h3>
+          <span class="muted"
+            >Muokattavat lähtötiedot löytyvät tiedostosta js/data.js</span
+          >
+        </div>
+        <div id="people" class="people"></div>
+      </section>
+    </main>
+
+    <dialog id="aiDialog">
+      <form method="dialog" class="dialog-close">
+        <button aria-label="Sulje">×</button>
+      </form>
+      <h2>AI-ehdotus</h2>
+      <p id="aiStatus" class="muted">
+        Ehdotuksen muodostus ei ole vielä kytketty API-avaimeen.
+      </p>
+      <pre id="aiOutput"></pre>
+      <button id="closeAiBtn" class="button secondary">Sulje</button>
+    </dialog>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
