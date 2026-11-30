@@ -5,7 +5,6 @@
   --muted: #707782;
   --line: #e3e6eb;
   --accent: #d79a22;
-  --accent-dark: #9d6b0c;
   --green: #e7f4ec;
   --red: #fff0ed;
   --yellow: #fff6df;
@@ -37,7 +36,7 @@ p {
   margin-top: 0;
 }
 h1 {
-  margin-bottom: 0;
+  margin: 0;
   font-size: 27px;
 }
 h2 {
@@ -74,7 +73,7 @@ select {
 }
 main {
   max-width: 1440px;
-  margin: 0 auto;
+  margin: auto;
   padding: 26px 24px 60px;
 }
 .toolbar,
@@ -107,9 +106,6 @@ main {
 .button.primary {
   background: var(--accent);
   color: #211a0d;
-}
-.button.primary:hover {
-  background: #e8ad35;
 }
 .button.secondary {
   background: #e9ebef;
@@ -146,50 +142,21 @@ main {
 .panel-heading {
   margin-bottom: 14px;
 }
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.pill {
-  display: inline-block;
-  border-radius: 5px;
-  padding: 3px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  background: #eceff3;
-}
-.pill.A {
-  background: #e4f2e9;
-  color: #22653d;
-}
-.pill.B {
-  background: #fff0d5;
-  color: #895a00;
-}
-.pill.C {
-  background: #e9e6fa;
-  color: #55429a;
-}
-.pill.D {
-  background: #eceff3;
-  color: #59616c;
-}
 .table-wrap {
   overflow: auto;
 }
 table {
   border-collapse: collapse;
   width: 100%;
-  min-width: 760px;
+  min-width: 1100px;
   font-size: 12px;
 }
 th,
 td {
   border: 1px solid var(--line);
-  padding: 7px 5px;
+  padding: 6px 4px;
   text-align: center;
-  min-width: 43px;
+  min-width: 49px;
 }
 th {
   background: #f7f8fa;
@@ -206,6 +173,10 @@ td:first-child {
   background: #fafbfc;
   font-weight: 650;
 }
+.department-row {
+  text-align: left;
+  background: #e9ebef;
+}
 td button {
   border: 0;
   background: transparent;
@@ -217,19 +188,26 @@ td button {
 td button:hover {
   outline: 1px solid #b9bec7;
 }
-td .A {
-  background: #e4f2e9;
+td span {
+  display: inline-block;
+  padding: 4px;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 10px;
+}
+.work {
+  background: var(--green);
   color: #22653d;
 }
-td .B {
-  background: #fff0d5;
-  color: #895a00;
-}
-td .C {
+.project {
   background: #e9e6fa;
   color: #55429a;
 }
-td .D {
+.sick {
+  background: var(--red);
+  color: #a33b2d;
+}
+.dayOff {
   background: #eceff3;
   color: #59616c;
 }
@@ -261,7 +239,7 @@ td .D {
 }
 .issues {
   padding-left: 19px;
-  margin: 0;
+  margin: 10px 0 0;
 }
 .issues li {
   margin: 8px 0;
@@ -310,7 +288,8 @@ dialog pre {
   background: #f5f6f8;
   padding: 12px;
   border-radius: 8px;
-  min-height: 50px;
+  max-height: 45vh;
+  overflow: auto;
 }
 .dialog-close {
   text-align: right;
@@ -322,10 +301,7 @@ dialog pre {
   cursor: pointer;
 }
 @media (max-width: 800px) {
-  .topbar {
-    align-items: start;
-    flex-direction: column;
-  }
+  .topbar,
   .toolbar {
     align-items: start;
     flex-direction: column;
@@ -341,9 +317,7 @@ dialog pre {
   main {
     padding: 18px 12px 40px;
   }
-  .stats {
-    grid-template-columns: 1fr;
-  }
+  .stats,
   .form-grid {
     grid-template-columns: 1fr;
   }
