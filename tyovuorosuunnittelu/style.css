@@ -195,6 +195,63 @@ td span {
   font-weight: 700;
   font-size: 10px;
 }
+.calendar-entry {
+  width: 100%;
+  min-width: 120px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 5px;
+  padding: 4px;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: pre-line;
+  cursor: pointer;
+}
+.role {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+.segment-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+.segment-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  padding: 10px;
+  background: #f7f8fa;
+  border-radius: 8px;
+}
+.segment-row label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.remove-segment {
+  min-height: 38px;
+}
+.calendar-entry.work {
+  background: var(--green);
+  color: #22653d;
+}
+.calendar-entry.project {
+  background: #e9e6fa;
+  color: #55429a;
+}
+.calendar-entry.sick {
+  background: var(--red);
+  color: #a33b2d;
+}
+.calendar-entry.dayOff {
+  background: #eceff3;
+  color: #59616c;
+}
 .work {
   background: var(--green);
   color: #22653d;
@@ -322,6 +379,9 @@ dialog pre {
     grid-template-columns: 1fr;
   }
   .people {
+    grid-template-columns: 1fr 1fr;
+  }
+  .segment-row {
     grid-template-columns: 1fr 1fr;
   }
 }

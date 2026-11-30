@@ -1,6 +1,7 @@
-const STORAGE_KEY = "tyovuorosuunnittelu_v3";
+const STORAGE_KEY = "tyovuorosuunnittelu_v4";
 const savedData =
   JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") ||
+  JSON.parse(localStorage.getItem("tyovuorosuunnittelu_v3") || "null") ||
   JSON.parse(localStorage.getItem("tyovuorosuunnittelu_v2") || "null");
 const data = savedData
   ? { ...structuredClone(INITIAL_DATA), ...savedData }
@@ -14,11 +15,35 @@ data.absences ||= [];
 data.projects ||= [];
 data.overtime ||= [];
 data.assignments ||= [];
-// Muunna vanhat A/B/C-merkinnät normaalityöksi ja D-merkintä vapaapäiväksi.
+if (!data.departments.some((d) => d.id === "shared"))
+  data.departments.push({
+    id: "shared",
+    name: "Yhteiset tehtävät",
+    minimumStaff: 0,
+  });
+for (const [id, role] of [
+  [12, "Pomo"],
+  [13, "Tiiminvetäjä"],
+  [14, "Tiiminvetäjä"],
+]) {
+  const e = data.employees.find((x) => x.id === id);
+  if (e) {
+    e.role = role;
+    e.homeDepartment = "shared";
+    e.departments = [...new Set([...e.departments, "shared"])];
+  }
+}
 const legacyDaysOff = data.assignments.filter((a) => a.code === "D");
 data.assignments = data.assignments
   .filter((a) => a.code !== "D")
-  .map((a) => ({ ...a, type: a.type || "work", code: undefined }));
+  .map((a) => ({
+    ...a,
+    segments: Array.isArray(a.segments)
+      ? a.segments
+      : a.departmentId
+        ? [{ departmentId: a.departmentId, start: "08:00", end: "16:00" }]
+        : [],
+  }));
 for (const a of legacyDaysOff)
   if (
     !data.absences.some(
@@ -35,6 +60,7 @@ for (const a of legacyDaysOff)
       hoursUsed: 8,
     });
 let aiDraft = null;
+let editorSegments = [];
 const $ = (id) => document.getElementById(id),
   dateInput = $("startDate");
 const iso = (d) =>
@@ -55,41 +81,102 @@ const dateLabel = (v) =>
     day: "numeric",
     month: "numeric",
   });
-const inRange = (date, start, end) => date >= start && date <= end;
-const kindLabel = {
-  work: "Osastotyö",
-  project: "Projekti",
-  sick: "Sairauspoissaolo",
-  dayOff: "Vapaapäivä",
-};
+const inRange = (v, a, b) => v >= a && v <= b;
+const isWeekday = (v) => ![0, 6].includes(new Date(v + "T12:00:00").getDay());
+const absenceFor = (id, day) =>
+  data.absences.find(
+    (a) => a.employeeId === id && inRange(day, a.start, a.end),
+  );
+const projectFor = (id, day) =>
+  data.projects.find(
+    (p) => p.employeeId === id && inRange(day, p.start, p.end),
+  );
+const assignmentFor = (id, day) =>
+  data.assignments.find((a) => a.employeeId === id && a.date === day);
+const typeNames = { sick: "Sairauspoissaolo", dayOff: "Vapaapäivä" };
+function defaultDepartment(e) {
+  return (
+    e.homeDepartment ||
+    (e.departments.includes("shared") ? "shared" : e.departments[0])
+  );
+}
+function ensureDefaultAssignments() {
+  let changed = false;
+  for (const day of dates()) {
+    if (!isWeekday(day)) continue;
+    for (const e of data.employees) {
+      const existing = assignmentFor(e.id, day),
+        unavailable = absenceFor(e.id, day) || projectFor(e.id, day);
+      if (unavailable) {
+        if (existing) {
+          data.assignments = data.assignments.filter((a) => a !== existing);
+          changed = true;
+        }
+        continue;
+      }
+      const segments = e.role
+        ? [{ departmentId: "shared", start: "08:00", end: "16:00" }]
+        : [
+            {
+              departmentId: defaultDepartment(e),
+              start: "08:00",
+              end: "16:00",
+            },
+          ];
+      if (existing) {
+        if (
+          e.role &&
+          (existing.segments.length !== 1 ||
+            existing.segments[0].departmentId !== "shared" ||
+            existing.segments[0].start !== "08:00" ||
+            existing.segments[0].end !== "16:00")
+        ) {
+          existing.segments = segments;
+          changed = true;
+        }
+        continue;
+      }
+      data.assignments.push({
+        id: Date.now() + e.id + Number(day.slice(-2)) + data.assignments.length,
+        employeeId: e.id,
+        date: day,
+        segments,
+      });
+      changed = true;
+    }
+  }
+  if (changed) save();
+}
 function init() {
   dateInput.value = "2026-12-01";
-  $("employeeSelect").innerHTML = data.employees
-    .map((e) => `<option value="${e.id}">${e.name}</option>`)
-    .join("");
-  $("departmentSelect").innerHTML = data.departments
-    .map((d) => `<option value="${d.id}">${d.name}</option>`)
-    .join("");
-  $("absenceEmployee").innerHTML = data.employees
-    .map((e) => `<option value="${e.id}">${e.name}</option>`)
-    .join("");
-  $("projectEmployee").innerHTML = data.employees
-    .map((e) => `<option value="${e.id}">${e.name}</option>`)
-    .join("");
-  $("overtimeEmployee").innerHTML = data.employees
-    .map((e) => `<option value="${e.id}">${e.name}</option>`)
-    .join("");
-  $("projectDepartment").innerHTML = data.departments
-    .map((d) => `<option value="${d.id}">${d.name}</option>`)
-    .join("");
+  for (const id of [
+    "employeeSelect",
+    "absenceEmployee",
+    "projectEmployee",
+    "overtimeEmployee",
+  ])
+    $(id).innerHTML = data.employees
+      .map((e) => `<option value="${e.id}">${e.name}</option>`)
+      .join("");
+  for (const id of ["projectDepartment"])
+    $(id).innerHTML = data.departments
+      .map((d) => `<option value="${d.id}">${d.name}</option>`)
+      .join("");
   $("people").innerHTML = data.employees
     .map(
       (e) =>
-        `<div class="person"><strong>${e.name}</strong><span>${e.departments.map((id) => department(id).name).join(", ")}</span></div>`,
+        `<div class="person"><strong>${e.name}</strong><span>${e.role ? `${e.role} · ` : ""}${e.departments.map((id) => department(id)?.name || id).join(", ")}</span></div>`,
     )
     .join("");
-  dateInput.addEventListener("change", render);
+  dateInput.addEventListener("change", () => {
+    ensureDefaultAssignments();
+    render();
+    loadEditor();
+  });
+  $("employeeSelect").addEventListener("change", loadEditor);
+  $("shiftDate").addEventListener("change", loadEditor);
   $("shiftForm").addEventListener("submit", saveAssignment);
+  $("addSegmentBtn").addEventListener("click", addSegment);
   $("absenceForm").addEventListener("submit", saveAbsence);
   $("projectForm").addEventListener("submit", saveProject);
   $("overtimeForm").addEventListener("submit", saveOvertime);
@@ -102,60 +189,67 @@ function init() {
   $("absenceEnd").value = dateInput.value;
   $("projectStart").value = dateInput.value;
   $("projectEnd").value = addDays(dateInput.value, 20);
+  $("overtimeDate").value = dateInput.value;
+  ensureDefaultAssignments();
   render();
-}
-function recordFor(emp, day) {
-  return (
-    data.assignments.find((a) => a.employeeId === emp && a.date === day) ||
-    data.absences.find(
-      (a) => a.employeeId === emp && inRange(day, a.start, a.end),
-    )
-  );
+  loadEditor();
 }
 function render() {
-  const days = dates();
-  const header = `<thead><tr><th>Työntekijä</th>${days.map((d) => `<th title="${d}">${dateLabel(d)}</th>`).join("")}</tr></thead>`;
-  const rows = [];
+  const days = dates(),
+    header = `<thead><tr><th>Työntekijä</th>${days.map((d) => `<th title="${d}">${dateLabel(d)}</th>`).join("")}</tr></thead>`,
+    rows = [];
   for (const dep of data.departments) {
+    const people = data.employees.filter(
+      (e) => defaultDepartment(e) === dep.id,
+    );
+    if (!people.length) continue;
     rows.push(
       `<tr><th colspan="22" class="department-row">${dep.name}</th></tr>`,
     );
-    for (const e of data.employees.filter((x) =>
-      x.departments.includes(dep.id),
-    )) {
+    for (const e of people) {
       const cells = days
         .map((day) => {
-          const a = recordFor(e.id, day);
-          if (!a)
-            return `<td><button data-add="${e.id}|${day}|${dep.id}" title="Lisää osastotyö">＋</button></td>`;
-          const type = a.type || a.kind;
-          const label =
-            type === "work"
-              ? "08–16"
-              : type === "project"
-                ? "PROJ"
-                : type === "sick"
-                  ? "SAIRAS"
-                  : "VAPAA";
-          return `<td><span class="${type}" title="${kindLabel[type] || ""}">${label}</span></td>`;
+          const a = assignmentFor(e.id, day),
+            absence = absenceFor(e.id, day),
+            project = projectFor(e.id, day);
+          let label = "",
+            title = "";
+          if (absence) {
+            label = absence.kind === "sick" ? "SAIRAS" : "VAPAA";
+            title = typeNames[absence.kind] || "Poissaolo";
+          } else if (project) {
+            label = "PROJEKTI";
+            title = project.name;
+          } else if (a) {
+            label = a.segments
+              .map(
+                (s) =>
+                  `${s.start}–${s.end} ${department(s.departmentId)?.name || s.departmentId}`,
+              )
+              .join("\n");
+            title = "Muokkaa päivän osastoja ja työaikoja";
+          } else label = "Ei merkintää";
+          return `<td><button class="calendar-entry ${absence ? absence.kind : project ? "project" : "work"}" data-edit="${e.id}|${day}" title="${title}">${label}</button></td>`;
         })
         .join("");
-      rows.push(`<tr><td>${e.name}</td>${cells}</tr>`);
+      rows.push(
+        `<tr><td>${e.name}${e.role ? `<small class="role">${e.role}</small>` : ""}</td>${cells}</tr>`,
+      );
     }
   }
   $("scheduleTable").innerHTML = header + `<tbody>${rows.join("")}</tbody>`;
   $("scheduleTable")
-    .querySelectorAll("[data-add]")
+    .querySelectorAll("[data-edit]")
     .forEach((b) =>
       b.addEventListener("click", () => {
-        const [emp, day, dep] = b.dataset.add.split("|");
-        $("employeeSelect").value = emp;
+        const [id, day] = b.dataset.edit.split("|");
+        $("employeeSelect").value = id;
         $("shiftDate").value = day;
-        $("departmentSelect").value = dep;
+        loadEditor();
       }),
     );
   $("stats").innerHTML =
-    `<div class="stat"><strong>${data.employees.length}</strong><span>Työntekijää</span></div><div class="stat"><strong>${data.assignments.length + data.absences.length}</strong><span>Aikataulumerkintää</span></div><div class="stat"><strong>21</strong><span>Päivää · 08:00–16:00</span></div>`;
+    `<div class="stat"><strong>${data.employees.length}</strong><span>Työntekijää</span></div><div class="stat"><strong>${data.assignments.length}</strong><span>Työpäivää aikataulussa</span></div><div class="stat"><strong>21</strong><span>Päivää · 08:00–16:00</span></div>`;
   $("projectsList").innerHTML = data.projects.length
     ? data.projects
         .map(
@@ -167,113 +261,260 @@ function render() {
   $("overtimeList").innerHTML = data.employees
     .map((e) => {
       const earned = data.overtime
-        .filter((x) => x.employeeId === e.id)
-        .reduce((sum, x) => sum + x.hours, 0);
-      return `<li>${e.name}: ${earned} h vapaata</li>`;
+          .filter((x) => x.employeeId === e.id)
+          .reduce((s, x) => s + Number(x.hours || 0), 0),
+        used = data.absences
+          .filter((x) => x.employeeId === e.id && x.kind === "dayOff")
+          .reduce((s, x) => s + Number(x.hoursUsed || 0), 0);
+      return `<li>${e.name}: ${earned - used} h jäljellä (${earned} h kertynyt, ${used} h käytetty)</li>`;
     })
     .join("");
 }
-function showMessage(id, text) {
-  $(id).textContent = text;
+function loadEditor() {
+  const id = Number($("employeeSelect").value),
+    day = $("shiftDate").value,
+    a = assignmentFor(id, day);
+  editorSegments = (a?.segments || []).map((s) => ({ ...s }));
+  renderSegments();
+  const absent = absenceFor(id, day),
+    project = projectFor(id, day);
+  $("editorNotice").textContent = absent
+    ? `Tälle päivälle on kirjattu ${typeNames[absent.kind] || "poissaolo"}.`
+    : project
+      ? `Tälle päivälle on kokopäiväinen projektivaraus: ${project.name}.`
+      : employee(id)?.role
+        ? "Koko päivä merkitään Yhteisiin tehtäviin; päivänsisäistä ajankäyttöä ei kirjata."
+        : "Normaali työpäivä on yhteensä 8 tuntia (08:00–16:00).";
+}
+function renderSegments() {
+  const person = employee($("employeeSelect").value);
+  const isLeader = Boolean(person?.role);
+  $("addSegmentBtn").hidden = isLeader;
+  if (isLeader) {
+    $("segmentEditor").innerHTML =
+      '<p class="muted leadership-note">Koko päivä merkitään Yhteisiin tehtäviin (08:00–16:00). Päivän sisäistä ajankäyttöä tai osastovaihtoja ei kirjata tähän kalenteriin.</p>';
+    return;
+  }
+  const options = data.departments
+    .filter((d) => person?.departments.includes(d.id))
+    .map((d) => `<option value="${d.id}">${d.name}</option>`)
+    .join("");
+  $("segmentEditor").innerHTML = editorSegments.length
+    ? editorSegments
+        .map(
+          (s, i) =>
+            `<div class="segment-row"><select data-department="${i}" aria-label="Osasto">${options}</select><label>Alkaa<input type="time" value="${s.start}" data-start="${i}" min="08:00" max="16:00" required></label><label>Päättyy<input type="time" value="${s.end}" data-end="${i}" min="08:00" max="16:00" required></label><button type="button" class="button secondary remove-segment" data-remove="${i}" aria-label="Poista jakso">Poista</button></div>`,
+        )
+        .join("")
+    : `<p class="muted">Ei työjaksoja. Lisää jakso palauttaaksesi päivän työajan.</p>`;
+  editorSegments.forEach((s, i) => {
+    const select = $("segmentEditor").querySelector(`[data-department="${i}"]`);
+    if (select) select.value = s.departmentId;
+  });
+  $("segmentEditor")
+    .querySelectorAll("[data-remove]")
+    .forEach((b) =>
+      b.addEventListener("click", () => {
+        readSegmentsFromEditor();
+        editorSegments.splice(Number(b.dataset.remove), 1);
+        renderSegments();
+      }),
+    );
+}
+function readSegmentsFromEditor() {
+  editorSegments = editorSegments.map((s, i) => ({
+    departmentId:
+      $("segmentEditor").querySelector(`[data-department="${i}"]`)?.value ||
+      s.departmentId,
+    start:
+      $("segmentEditor").querySelector(`[data-start="${i}"]`)?.value || s.start,
+    end: $("segmentEditor").querySelector(`[data-end="${i}"]`)?.value || s.end,
+  }));
+}
+function addSegment() {
+  if (employee($("employeeSelect").value)?.role) return;
+  readSegmentsFromEditor();
+  if (!editorSegments.length) {
+    editorSegments = [
+      {
+        departmentId: defaultDepartment(employee($("employeeSelect").value)),
+        start: "08:00",
+        end: "16:00",
+      },
+    ];
+    renderSegments();
+    return;
+  }
+  const idx = editorSegments
+    .map((s, i) => ({ i, length: toMinutes(s.end) - toMinutes(s.start) }))
+    .sort((a, b) => b.length - a.length)[0];
+  if (!idx || idx.length < 120) {
+    $("formMessage").textContent =
+      "Jakson jakaminen vaatii vähintään kahden tunnin vapaan työjakson.";
+    return;
+  }
+  const current = editorSegments[idx.i],
+    mid = fromMinutes(
+      toMinutes(current.start) + Math.floor(idx.length / 120) * 60,
+    );
+  const next = {
+    departmentId: current.departmentId,
+    start: mid,
+    end: current.end,
+  };
+  current.end = mid;
+  editorSegments.push(next);
+  renderSegments();
+}
+function toMinutes(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function fromMinutes(n) {
+  return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+}
+function validateSegments(person, segments) {
+  const problems = [],
+    sorted = [...segments].sort((a, b) => a.start.localeCompare(b.start));
+  if (person.role) {
+    if (
+      segments.length !== 1 ||
+      segments[0].departmentId !== "shared" ||
+      segments[0].start !== "08:00" ||
+      segments[0].end !== "16:00"
+    )
+      problems.push(
+        `${person.name}: päivä merkitään kokonaan Yhteisiin tehtäviin (08:00–16:00); päivänsisäisiä osastotunteja ei seurata.`,
+      );
+    return problems;
+  }
+  for (const s of sorted) {
+    if (!person.departments.includes(s.departmentId))
+      problems.push(
+        `${person.name}: ei kelpoisuutta osastolle ${department(s.departmentId)?.name || s.departmentId}.`,
+      );
+    if (
+      !/^\d\d:\d\d$/.test(s.start) ||
+      !/^\d\d:\d\d$/.test(s.end) ||
+      toMinutes(s.start) < 480 ||
+      toMinutes(s.end) > 960 ||
+      toMinutes(s.end) <= toMinutes(s.start)
+    )
+      problems.push(
+        `${person.name}: työjakson pitää olla 08:00–16:00 välissä ja kestää vähintään hetken.`,
+      );
+  }
+  for (let i = 1; i < sorted.length; i++)
+    if (sorted[i].start < sorted[i - 1].end)
+      problems.push(`${person.name}: osastojaksot menevät päällekkäin.`);
+  const total = segments.reduce(
+    (n, s) => n + Math.max(0, toMinutes(s.end) - toMinutes(s.start)),
+    0,
+  );
+  if (total !== 480)
+    problems.push(
+      `${person.name}: työpäivän jaksojen pitää olla yhteensä 8 tuntia (nyt ${total / 60} h).`,
+    );
+  return problems;
 }
 function saveAssignment(ev) {
   ev.preventDefault();
-  const employeeId = Number($("employeeSelect").value),
-    date = $("shiftDate").value,
-    departmentId = $("departmentSelect").value;
-  if ([0, 6].includes(new Date(date + "T12:00:00").getDay())) {
-    showMessage(
+  readSegmentsFromEditor();
+  const id = Number($("employeeSelect").value),
+    day = $("shiftDate").value,
+    p = employee(id);
+  if (!isWeekday(day))
+    return message(
       "formMessage",
       "Normaalityö kirjataan arkipäiville (ma–pe).",
-      "formMessage",
     );
-    return;
-  }
-  if (!employee(employeeId)?.departments.includes(departmentId)) {
-    showMessage(
+  if (absenceFor(id, day) || projectFor(id, day))
+    return message(
       "formMessage",
-      "Virhe: työntekijä ei voi työskennellä tällä osastolla.",
+      "Työntekijällä on tälle päivälle poissaolo tai kokopäiväinen projektivaraus.",
     );
-    return;
-  }
-  const old = data.assignments.find(
-    (a) => a.employeeId === employeeId && a.date === date,
-  );
-  if (old) {
-    old.departmentId = departmentId;
-    old.type = "work";
-  } else
+  const problems = validateSegments(p, editorSegments);
+  if (problems.length) return message("formMessage", problems.join(" "));
+  const old = assignmentFor(id, day);
+  if (old) old.segments = editorSegments;
+  else
     data.assignments.push({
       id: Date.now(),
-      employeeId,
-      departmentId,
-      date,
-      type: "work",
+      employeeId: id,
+      date: day,
+      segments: editorSegments,
     });
   save();
   render();
-  showMessage(
-    "formMessage",
-    "Työpäivä tallennettu (08:00–16:00).",
-    "formMessage",
-  );
+  message("formMessage", "Päivän osastot ja työajat tallennettu.");
+}
+function message(id, text) {
+  $(id).textContent = text;
 }
 function saveAbsence(ev) {
   ev.preventDefault();
-  const absence = {
+  const a = {
     id: Date.now(),
     employeeId: Number($("absenceEmployee").value),
     start: $("absenceStart").value,
     end: $("absenceEnd").value,
     kind: $("absenceType").value,
   };
-  if (absence.end < absence.start)
-    return showMessage(
+  if (a.end < a.start)
+    return message(
       "absenceMessage",
       "Päättymispäivä ei voi olla ennen alkupäivää.",
     );
-  if (absence.kind === "dayOff") {
-    let used = 0;
-    for (let d = absence.start; d <= absence.end; d = addDays(d, 1))
-      if (![0, 6].includes(new Date(d + "T12:00:00").getDay())) used += 8;
-    absence.hoursUsed = used;
+  if (a.kind === "dayOff") {
+    let hours = 0;
+    for (let d = a.start; d <= a.end; d = addDays(d, 1))
+      if (isWeekday(d)) hours += 8;
+    a.hoursUsed = hours;
   }
-  data.absences.push(absence);
+  data.absences.push(a);
+  data.assignments = data.assignments.filter(
+    (x) => x.employeeId !== a.employeeId || !inRange(x.date, a.start, a.end),
+  );
   save();
+  ensureDefaultAssignments();
   render();
-  showMessage(
+  message(
     "absenceMessage",
-    absence.hoursUsed
-      ? `Vapaapäivä tallennettu; saldoa käytettiin ${absence.hoursUsed} h.`
+    a.hoursUsed
+      ? `Vapaapäivä tallennettu; saldoa käytetään ${a.hoursUsed} h.`
       : "Poissaolo tallennettu.",
   );
 }
 function saveProject(ev) {
   ev.preventDefault();
+  const employeeId = Number($("projectEmployee").value),
+    projectDepartmentId =
+      employee(employeeId)?.departments.find((id) => id !== "shared") ||
+      "shared";
   const p = {
     id: Date.now(),
     name: $("projectName").value.trim(),
-    employeeId: Number($("projectEmployee").value),
-    departmentId: $("projectDepartment").value,
+    employeeId,
+    departmentId: projectDepartmentId,
     start: $("projectStart").value,
     end: $("projectEnd").value,
   };
   if (!p.name || p.end < p.start)
-    return showMessage("projectMessage", "Anna nimi ja kelvollinen aikaväli.");
+    return message("projectMessage", "Anna nimi ja kelvollinen aikaväli.");
   data.projects.push(p);
-  for (const day of dates().filter((d) => inRange(d, p.start, p.end)))
-    data.assignments = data.assignments.filter(
-      (a) => !(a.employeeId === p.employeeId && a.date === day),
-    );
+  data.assignments = data.assignments.filter(
+    (a) => a.employeeId !== p.employeeId || !inRange(a.date, p.start, p.end),
+  );
   save();
+  ensureDefaultAssignments();
   render();
-  showMessage("projectMessage", "Kokopäiväinen projektivaraus tallennettu.");
+  message("projectMessage", "Kokopäiväinen projektivaraus tallennettu.");
 }
 function saveOvertime(ev) {
   ev.preventDefault();
   const hours = Number($("overtimeHours").value);
   if (!Number.isFinite(hours) || hours <= 0)
-    return showMessage("overtimeMessage", "Anna positiivinen tuntimäärä.");
+    return message("overtimeMessage", "Anna positiivinen tuntimäärä.");
   data.overtime.push({
     id: Date.now(),
     employeeId: Number($("overtimeEmployee").value),
@@ -282,7 +523,7 @@ function saveOvertime(ev) {
   });
   save();
   render();
-  showMessage(
+  message(
     "overtimeMessage",
     `${hours} ylityötuntia kirjattu 1:1 vapaatunneiksi.`,
   );
@@ -290,50 +531,82 @@ function saveOvertime(ev) {
 function validate() {
   const issues = [],
     period = dates();
+  for (const day of period) {
+    if (!isWeekday(day)) continue;
+    for (const e of data.employees) {
+      if (absenceFor(e.id, day) || projectFor(e.id, day)) continue;
+      const a = assignmentFor(e.id, day);
+      if (!a) {
+        issues.push({
+          type: "error",
+          text: `${e.name}: työpäivä puuttuu (${day}).`,
+        });
+        continue;
+      }
+      for (const text of validateSegments(e, a.segments))
+        issues.push({ type: "error", text: `${day}: ${text}` });
+    }
+    const boundaries = new Set([480, 960]);
+    for (const a of data.assignments.filter((x) => x.date === day))
+      for (const s of a.segments) {
+        boundaries.add(toMinutes(s.start));
+        boundaries.add(toMinutes(s.end));
+      }
+    const points = [...boundaries].sort((a, b) => a - b);
+    for (let i = 0; i < points.length - 1; i++) {
+      const minute = (points[i] + points[i + 1]) / 2;
+      for (const dep of data.departments) {
+        if (!dep.minimumStaff) continue;
+        let count = 0;
+        for (const a of data.assignments.filter((x) => x.date === day)) {
+          const person = employee(a.employeeId);
+          if (
+            !person?.departments.includes(dep.id) ||
+            absenceFor(a.employeeId, day) ||
+            projectFor(a.employeeId, day)
+          )
+            continue;
+          if (
+            a.segments.some(
+              (s) =>
+                s.departmentId === dep.id &&
+                toMinutes(s.start) <= minute &&
+                minute < toMinutes(s.end),
+            )
+          )
+            count++;
+        }
+        if (count < dep.minimumStaff)
+          issues.push({
+            type: "warning",
+            text: `${day} ${fromMinutes(points[i])}–${fromMinutes(points[i + 1])}: ${dep.name}, samanaikaisesti ${count}/${dep.minimumStaff}.`,
+          });
+      }
+    }
+  }
   for (const a of data.assignments) {
-    const p = employee(a.employeeId);
-    if (!p) {
+    const e = employee(a.employeeId);
+    if (!e)
       issues.push({
         type: "error",
         text: `Tuntematon työntekijä (${a.date}).`,
       });
-      continue;
-    }
-    if (!p.departments.includes(a.departmentId))
+    else if (
+      absenceFor(a.employeeId, a.date) ||
+      projectFor(a.employeeId, a.date)
+    )
       issues.push({
         type: "error",
-        text: `${p.name}: ei kelpoisuutta osastolle ${department(a.departmentId)?.name || a.departmentId} (${a.date}).`,
-      });
-    const abs = data.absences.find(
-      (x) => x.employeeId === a.employeeId && inRange(a.date, x.start, x.end),
-    );
-    if (abs)
-      issues.push({
-        type: "error",
-        text: `${p.name}: työ ja poissaolo osuvat samalle päivälle (${a.date}).`,
-      });
-    const project = data.projects.find(
-      (x) => x.employeeId === a.employeeId && inRange(a.date, x.start, x.end),
-    );
-    if (project)
-      issues.push({
-        type: "error",
-        text: `${p.name}: osastotyö ja projektivaraus menevät päällekkäin (${a.date}).`,
+        text: `${e.name}: työjakso osuu poissaoloon tai projektivaraukseen (${a.date}).`,
       });
   }
-  for (const a of data.absences)
-    if (a.end < a.start)
-      issues.push({
-        type: "error",
-        text: `Virheellinen poissaoloaika: ${a.start}–${a.end}.`,
-      });
   for (const e of data.employees) {
     const earned = data.overtime
-      .filter((x) => x.employeeId === e.id)
-      .reduce((sum, x) => sum + Number(x.hours || 0), 0);
-    const used = data.absences
-      .filter((x) => x.employeeId === e.id && x.kind === "dayOff")
-      .reduce((sum, x) => sum + Number(x.hoursUsed || 0), 0);
+        .filter((x) => x.employeeId === e.id)
+        .reduce((s, x) => s + Number(x.hours || 0), 0),
+      used = data.absences
+        .filter((x) => x.employeeId === e.id && x.kind === "dayOff")
+        .reduce((s, x) => s + Number(x.hoursUsed || 0), 0);
     if (used > earned)
       issues.push({
         type: "error",
@@ -341,17 +614,12 @@ function validate() {
       });
   }
   for (let i = 0; i < data.projects.length; i++) {
-    const p = data.projects[i];
+    const p = data.projects[i],
+      e = employee(p.employeeId);
     if (p.end < p.start)
       issues.push({
         type: "error",
         text: `${p.name}: virheellinen projektiaika.`,
-      });
-    const emp = employee(p.employeeId);
-    if (!emp?.departments.includes(p.departmentId))
-      issues.push({
-        type: "error",
-        text: `${p.name}: työntekijä ei ole kelpoinen projektiosastolle.`,
       });
     for (const other of data.projects.slice(i + 1))
       if (
@@ -361,43 +629,14 @@ function validate() {
       )
         issues.push({
           type: "error",
-          text: `${emp?.name || "Työntekijä"}: päällekkäiset projektivaraukset (${p.name}, ${other.name}).`,
+          text: `${e?.name || "Työntekijä"}: päällekkäiset projektivaraukset (${p.name}, ${other.name}).`,
         });
     for (const a of data.absences)
       if (a.employeeId === p.employeeId && p.start <= a.end && a.start <= p.end)
         issues.push({
           type: "error",
-          text: `${emp?.name || "Työntekijä"}: projekti ${p.name} osuu poissaoloon.`,
+          text: `${e?.name || "Työntekijä"}: projekti ${p.name} osuu poissaoloon.`,
         });
-  }
-  for (const day of period) {
-    if ([0, 6].includes(new Date(day + "T12:00:00").getDay())) continue;
-    for (const dep of data.departments) {
-      let count = 0;
-      for (const e of data.employees.filter((e) =>
-        e.departments.includes(dep.id),
-      )) {
-        const project = data.projects.some(
-          (p) => p.employeeId === e.id && inRange(day, p.start, p.end),
-        );
-        const absent = data.absences.some(
-          (a) => a.employeeId === e.id && inRange(day, a.start, a.end),
-        );
-        const work = data.assignments.some(
-          (a) =>
-            a.employeeId === e.id &&
-            a.date === day &&
-            a.departmentId === dep.id &&
-            a.type === "work",
-        );
-        if (!project && !absent && work) count++;
-      }
-      if (count < Number(dep.minimumStaff || 4))
-        issues.push({
-          type: "warning",
-          text: `${day}: ${dep.name}, samanaikaisesti ${count}/${dep.minimumStaff || 4} työntekijää (08:00–16:00).`,
-        });
-    }
   }
   return issues;
 }
@@ -412,7 +651,7 @@ function validateAndShow() {
 }
 async function openAiDialog() {
   $("aiDialog").showModal();
-  $("aiStatus").textContent = "Muodostetaan ehdotusta...";
+  $("aiStatus").textContent = "Muodostetaan kokonaista työpäiväsuunnitelmaa...";
   $("aiOutput").textContent = "Odota hetki.";
   $("applyAiBtn").disabled = true;
   aiDraft = null;
@@ -426,8 +665,8 @@ async function openAiDialog() {
         employees: data.employees,
         absences: data.absences,
         projects: data.projects,
-        overtime: data.overtime,
         existingAssignments: data.assignments,
+        overtime: data.overtime,
       }),
     });
     const result = await response.json();
@@ -436,7 +675,7 @@ async function openAiDialog() {
       throw Error("AI-vastaus ei sisältänyt ehdotusta.");
     aiDraft = result;
     $("aiStatus").textContent =
-      `Ehdotus: ${result.assignments.length} työpäivää. Tarkista ja hyväksy erikseen.`;
+      `Ehdotus valmis: ${result.assignments.length} työntekijäpäivää. Tarkista ja hyväksy.`;
     $("aiOutput").textContent = JSON.stringify(result, null, 2);
     $("applyAiBtn").disabled = false;
   } catch (e) {
@@ -448,75 +687,61 @@ async function openAiDialog() {
 function applyAiDraft() {
   if (!aiDraft) return;
   const period = new Set(dates()),
-    draft = [],
+    next = data.assignments.filter((a) => !period.has(a.date)),
+    seen = new Set(),
     errors = [];
   for (const a of aiDraft.assignments) {
     const id = Number(a.employeeId),
-      p = employee(id),
-      dep = department(a.departmentId);
+      e = employee(id),
+      key = `${id}|${a.date}`;
     if (
-      !p ||
-      !dep ||
+      !e ||
       !period.has(a.date) ||
-      [0, 6].includes(new Date(a.date + "T12:00:00").getDay()) ||
-      !p.departments.includes(a.departmentId)
+      !isWeekday(a.date) ||
+      seen.has(key) ||
+      !Array.isArray(a.segments)
     ) {
-      errors.push(
-        `Virheellinen työntekijä, osasto tai päivä: ${JSON.stringify(a)}`,
-      );
+      errors.push(`Virheellinen tai kahdentunut työntekijäpäivä: ${key}`);
       continue;
     }
-    if (
-      data.absences.some(
-        (x) => x.employeeId === id && inRange(a.date, x.start, x.end),
-      ) ||
-      data.projects.some(
-        (x) => x.employeeId === id && inRange(a.date, x.start, x.end),
-      )
-    ) {
-      errors.push(`${p.name} ei ole käytettävissä ${a.date}.`);
-      continue;
-    }
-    if (
-      draft.some((x) => x.employeeId === id && x.date === a.date) ||
-      data.assignments.some((x) => x.employeeId === id && x.date === a.date)
-    ) {
-      errors.push(
-        `${p.name}: työ on jo tallennettu samalle päivälle (${a.date}).`,
-      );
-      continue;
-    }
-    draft.push({
+    seen.add(key);
+    for (const text of validateSegments(e, a.segments))
+      errors.push(`${a.date}: ${text}`);
+    next.push({
+      id: Date.now() + next.length,
       employeeId: id,
-      departmentId: a.departmentId,
       date: a.date,
-      type: "work",
+      segments: a.segments,
     });
   }
+  for (const day of period)
+    if (isWeekday(day))
+      for (const e of data.employees)
+        if (
+          !absenceFor(e.id, day) &&
+          !projectFor(e.id, day) &&
+          !seen.has(`${e.id}|${day}`)
+        )
+          errors.push(`${e.name}: ehdotuksesta puuttuu työpäivä ${day}.`);
   if (errors.length) {
-    $("aiStatus").textContent =
-      "Ehdotus hylättiin deterministisessä tarkistuksessa.";
-    $("aiOutput").textContent =
-      errors.join("\n") + "\n\nTarkista ehdotus ja luo uusi.";
+    $("aiStatus").textContent = "Ehdotus ei läpäissyt tarkistusta.";
+    $("aiOutput").textContent = errors.join("\n");
     return;
   }
   const prev = data.assignments;
-  data.assignments = prev.concat(
-    draft.map((a, i) => ({ ...a, id: Date.now() + i })),
-  );
-  const hard = validate().filter((i) => i.type === "error");
-  if (hard.length) {
+  data.assignments = next;
+  const issues = validate();
+  if (issues.length) {
     data.assignments = prev;
     $("aiStatus").textContent =
-      "Ehdotus hylättiin: validointi havaitsi sääntörikkomuksia.";
-    $("aiOutput").textContent = hard.map((i) => i.text).join("\n");
+      "Ehdotus hylättiin deterministisessä validoinnissa.";
+    $("aiOutput").textContent = issues.map((i) => i.text).join("\n");
     return;
   }
   save();
   render();
-  validateAndShow();
-  $("aiStatus").textContent =
-    `Ehdotus hyväksyttiin ja tallennettiin (${draft.length} työpäivää).`;
+  loadEditor();
+  $("aiStatus").textContent = "Koko ehdotus hyväksyttiin ja tallennettiin.";
   $("applyAiBtn").disabled = true;
 }
 init();

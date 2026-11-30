@@ -2,6 +2,7 @@ const INITIAL_DATA = {
   departments: [
     { id: "internal", name: "Sisäinen kehitys", minimumStaff: 4 },
     { id: "ecommerce", name: "Verkkokauppa", minimumStaff: 4 },
+    { id: "shared", name: "Yhteiset tehtävät", minimumStaff: 0 },
   ],
   employees: [
     { id: 1, name: "H01 – Aino", departments: ["internal"] },
@@ -15,9 +16,27 @@ const INITIAL_DATA = {
     { id: 9, name: "H09 – Mila", departments: ["ecommerce"] },
     { id: 10, name: "H10 – Noel", departments: ["ecommerce"] },
     { id: 11, name: "H11 – Veera", departments: ["ecommerce"] },
-    { id: 12, name: "H12 – Alex", departments: ["internal", "ecommerce"] },
-    { id: 13, name: "H13 – Emilia", departments: ["internal", "ecommerce"] },
-    { id: 14, name: "H14 – Leevi", departments: ["internal", "ecommerce"] },
+    {
+      id: 12,
+      name: "H12 – Alex",
+      role: "Pomo",
+      homeDepartment: "shared",
+      departments: ["internal", "ecommerce", "shared"],
+    },
+    {
+      id: 13,
+      name: "H13 – Emilia",
+      role: "Tiiminvetäjä",
+      homeDepartment: "shared",
+      departments: ["internal", "ecommerce", "shared"],
+    },
+    {
+      id: 14,
+      name: "H14 – Leevi",
+      role: "Tiiminvetäjä",
+      homeDepartment: "shared",
+      departments: ["internal", "ecommerce", "shared"],
+    },
   ],
   absences: [],
 };

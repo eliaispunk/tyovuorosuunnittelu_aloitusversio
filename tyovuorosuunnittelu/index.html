@@ -36,29 +36,33 @@
         <div class="panel-heading">
           <h3>21 päivän kalenteri</h3>
           <span class="muted"
-            >Valitse ruutu lisätäksesi osastotyöpäivän. Tallennetun päivän voi
-            poistaa klikkaamalla sitä.</span
+            >Kaikki työntekijät on oletuksena aikataulutettu arkipäiviksi
+            08:00–16:00. Tavallisten työntekijöiden osastojaksoja voi muokata;
+            H12–H14 merkitään aina Yhteisiin tehtäviin.</span
           >
         </div>
         <div class="table-wrap"><table id="scheduleTable"></table></div>
       </section>
       <section class="lower-grid">
         <section class="panel">
-          <div class="panel-heading"><h3>Lisää osastotyöpäivä</h3></div>
+          <div class="panel-heading"><h3>Muokkaa päivän työjaksoja</h3></div>
           <form id="shiftForm" class="form-grid">
             <label
               >Työntekijä<select id="employeeSelect" required></select></label
             ><label
-              >Päivämäärä<input id="shiftDate" type="date" required /></label
-            ><label
-              >Osasto<select id="departmentSelect" required></select
-            ></label>
+              >Päivämäärä<input id="shiftDate" type="date" required
+            /></label>
+            <div class="segment-editor" id="segmentEditor"></div>
+            <button id="addSegmentBtn" class="button secondary" type="button">
+              Lisää osastojakso
+            </button>
             <div class="form-actions">
-              <button class="button primary">Tallenna 08–16</button>
+              <button class="button primary">Tallenna työpäivä</button>
             </div>
             <p class="muted form-note" id="formMessage">
-              Normaali työpäivä on 08:00–16:00.
+              Normaali työpäivä on yhteensä 8 tuntia (08:00–16:00).
             </p>
+            <p class="muted form-note" id="editorNotice"></p>
           </form>
         </section>
         <section class="panel">
