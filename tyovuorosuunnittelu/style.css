@@ -61,7 +61,8 @@ h3 {
   color: #d9dce1;
 }
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: 38px;
   border: 1px solid var(--line);
@@ -70,6 +71,9 @@ select {
   background: white;
   color: var(--ink);
   font: inherit;
+}
+textarea {
+  resize: vertical;
 }
 main {
   max-width: 1440px;
@@ -783,7 +787,10 @@ dialog::backdrop {
 }
 
 .project-name-field,
+.project-description-field,
 .project-participants,
+.project-proposal-notes,
+.project-validation-message,
 .project-dialog .form-note,
 .project-dialog .dialog-actions {
   grid-column: 1 / -1;
@@ -829,10 +836,44 @@ dialog::backdrop {
   min-height: 16px;
   margin: 0;
   accent-color: var(--accent);
+  flex-shrink: 0;
 }
 
-.project-employee-option span {
+.project-employee-copy {
+  display: grid;
+  gap: 2px;
   overflow-wrap: anywhere;
+}
+.project-employee-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.project-employee-reason {
+  color: #22653d !important;
+}
+.project-proposal-notes,
+.project-validation-message {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.project-proposal-notes {
+  background: #f5f6f8;
+}
+.project-validation-message[data-state="valid"] {
+  background: var(--green);
+  color: #22653d;
+}
+.project-validation-message[data-state="invalid"] {
+  background: var(--red);
+  color: #a33b2d;
+}
+.project-validation-message ul,
+.project-proposal-notes ul {
+  margin: 6px 0 0;
+  padding-left: 19px;
 }
 
 .project-dialog .form-note {

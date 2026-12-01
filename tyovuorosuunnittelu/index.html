@@ -274,6 +274,15 @@
               <input id="projectName" required />
             </label>
 
+            <label class="project-description-field">
+              Projektin kuvaus
+              <textarea
+                id="projectDescription"
+                rows="4"
+                placeholder="Kuvaile projektin tavoitteet, teknologiat ja tarvittava yhteistyö."
+              ></textarea>
+            </label>
+
             <label>
               Alkaa
               <input id="projectStart" type="date" required />
@@ -284,10 +293,27 @@
               <input id="projectEnd" type="date" required />
             </label>
 
-            <fieldset id="projectParticipants" class="project-participants">
-              <legend>Projektissa mukana olevat henkilöt</legend>
+            <fieldset
+              id="projectParticipants"
+              class="project-participants"
+              hidden
+            >
+              <legend>Projektitiimi – voit lisätä tai poistaa henkilöitä</legend>
               <div id="projectEmployeeList" class="project-employee-list"></div>
             </fieldset>
+
+            <div
+              id="projectProposalNotes"
+              class="project-proposal-notes"
+              hidden
+            ></div>
+
+            <p
+              id="projectValidationMessage"
+              class="project-validation-message"
+              aria-live="polite"
+              hidden
+            ></p>
 
             <p
               id="projectMessage"
@@ -297,11 +323,20 @@
 
             <div class="dialog-actions">
               <button
+                id="requestProjectTeamButton"
+                class="button primary"
+                type="button"
+              >
+                Ehdota tiimiä AI:lla
+              </button>
+              <button
                 id="projectSubmitButton"
                 class="button primary"
                 type="submit"
+                hidden
+                disabled
               >
-                Tallenna projekti
+                Hyväksy ja tallenna projekti
               </button>
               <button
                 class="button secondary"
