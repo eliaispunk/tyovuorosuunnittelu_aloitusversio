@@ -76,6 +76,30 @@ main {
   margin: auto;
   padding: 26px 24px 60px;
 }
+.view-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.view-tab {
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 11px 16px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.view-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+.tab-panel[hidden] {
+  display: none;
+}
 .toolbar,
 .panel-heading {
   display: flex;
@@ -218,6 +242,16 @@ td span {
   display: grid;
   gap: 8px;
 }
+.leader-department-field {
+  display: grid;
+  gap: 5px;
+  color: #515965;
+  font-size: 12px;
+  font-weight: 650;
+}
+.leadership-note {
+  margin: 0;
+}
 .segment-row {
   display: grid;
   grid-template-columns: minmax(160px, 2fr) 1fr 1fr auto;
@@ -332,15 +366,6 @@ dialog {
 }
 dialog::backdrop {
   background: #15192288;
-}
-dialog pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: #f5f6f8;
-  padding: 12px;
-  border-radius: 8px;
-  max-height: 45vh;
-  overflow: auto;
 }
 .dialog-close {
   text-align: right;
@@ -457,15 +482,50 @@ dialog pre {
 .project-item {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.project-list {
+  display: grid;
   gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+}
+.project-item-info {
+  min-width: 0;
+}
+.project-item-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.project-item-info > p {
+  margin: 8px 0 0;
+}
+.project-status {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e7f4ec;
+  color: #22653d;
+  font-size: 11px;
+  font-weight: 650;
+}
+.project-list-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  text-align: center;
 }
 .project-actions {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 .button.danger {
   background: #fff0ed;
@@ -579,6 +639,13 @@ dialog pre {
 .ai-warning {
   background: #fff1ed;
   color: #8f352a;
+}
+.ai-success {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--green);
+  color: #22653d;
+  font-size: 13px;
 }
 .ai-notes ul,
 .ai-warning ul {

@@ -22,9 +22,8 @@ Säännöt:
 - Normaali työpäivä on arkipäivisin yhteensä 8 tuntia ajalla 08:00–16:00. Jaa työntekijän päivä useaan peräkkäiseen segmenttiin vain, jos vaihto osastolta toiselle auttaa suunnitelmaa.
 - Jokaiselle käytettävissä olevalle työntekijälle pitää olla yksi assignments-rivi joka arkipäivälle. Jätä pois päivät, jolloin henkilöllä on poissaolo tai kokopäiväinen projektivaraus.
 - Segmenttien pitää olla 08:00–16:00 välillä, kestää positiivisen ajan, olla päällekkäisyydettömiä ja yhdessä kattaa 8 tuntia.
-- H12 on pomo, H13 ja H14 ovat tiiminvetäjiä. Heidän jokainen työpäivänsä merkitään yhtenä 08:00–16:00 jaksona osastolle "shared" (Yhteiset tehtävät). Älä jaa heidän päiviään tuntisegmenteiksi tai kohdista heitä osastoihin.
-- Pomo ja tiiminvetäjät auttavat päivän aikana sisäistä kehitystä tai verkkokauppaa tarpeen mukaan, mutta tätä ei aikatauluteta eikä lasketa varsinaisten osastojen miehitykseen.
-- Osastojen "internal" ja "ecommerce" miehityksen pitää olla vähintään 4 työntekijää samanaikaisesti jokaisena työpäivän kellonaikana. Laske henkilö vain hänen työjaksojensa varsinaiselle osastolle. "shared"-päiviä ei lasketa kummankaan miehitykseen.
+- H12 on pomo, H13 ja H14 ovat tiiminvetäjiä. Heidän oletusosastonsa on "shared" (Yhteiset tehtävät). Jos sisäisen kehityksen tai verkkokaupan miehitys muuten alittaisi vähimmäismäärän, voit sijoittaa heidät koko työpäiväksi kyseiseen osastoon heidän kelpoisuuksiensa mukaisesti. Merkitse heidän päivänsä aina yhtenä 08:00–16:00 jaksona äläkä jaa päivää osastojen kesken.
+- Vähimmäismiehitys on Sisäinen kehitys 3, Verkkokauppa 4 ja Yhteiset tehtävät 1 samanaikaisesti jokaisena työpäivän kellonaikana. Laske henkilö vain sen osaston miehitykseen, jolle hänen työjaksonsa on merkitty.
 - Käytä vain annettuja työntekijöitä ja osastoja. Älä anna henkilölle useaa assignments-riviä samalle päivälle. Älä sijoita työntekijää poissaoloon tai projektiaikaan.
 - Projektit ovat kokopäiväisiä.
 - Tasaa osastot niin, että minimimiehitys täyttyy. Jos se ei onnistu, kerro vajaus unfilled-listassa.
