@@ -1,8 +1,8 @@
 const INITIAL_DATA = {
   departments: [
-    { id: "internal", name: "Sisäinen kehitys", minimumStaff: 4 },
-    { id: "ecommerce", name: "Verkkokauppa", minimumStaff: 4 },
-    { id: "shared", name: "Yhteiset tehtävät", minimumStaff: 0 },
+    { id: "internal", name: "Sisäinen kehitys", minimumStaff: 3 },
+    { id: "ecommerce", name: "Verkkokauppa", minimumStaff: 3 },
+    { id: "shared", name: "Yhteiset tehtävät", minimumStaff: 2 },
   ],
   employees: [
     { id: 1, name: "H01 – Aino", departments: ["internal"] },

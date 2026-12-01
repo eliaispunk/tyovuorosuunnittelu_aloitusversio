@@ -9,11 +9,9 @@ const data = savedData
       ...structuredClone(INITIAL_DATA),
       assignments: [],
       projects: [],
-      overtime: [],
     };
 data.absences ||= [];
 data.projects ||= [];
-data.overtime ||= [];
 data.assignments ||= [];
 if (!data.departments.some((d) => d.id === "shared"))
   data.departments.push({
@@ -57,7 +55,6 @@ for (const a of legacyDaysOff)
       start: a.date,
       end: a.date,
       kind: "dayOff",
-      hoursUsed: 8,
     });
 let aiDraft = null;
 let editorSegments = [];
@@ -149,19 +146,16 @@ function ensureDefaultAssignments() {
 }
 function init() {
   dateInput.value = "2026-12-01";
-  for (const id of [
-    "employeeSelect",
-    "absenceEmployee",
-    "projectEmployee",
-    "overtimeEmployee",
-  ])
+  for (const id of ["employeeSelect", "absenceEmployee"])
     $(id).innerHTML = data.employees
       .map((e) => `<option value="${e.id}">${e.name}</option>`)
       .join("");
-  for (const id of ["projectDepartment"])
-    $(id).innerHTML = data.departments
-      .map((d) => `<option value="${d.id}">${d.name}</option>`)
-      .join("");
+  $("projectEmployeeList").innerHTML = data.employees
+    .map(
+      (e) =>
+        `<label class="project-employee-option"><input type="checkbox" value="${e.id}" /><span>${escapeHtml(e.name)}</span></label>`,
+    )
+    .join("");
   $("people").innerHTML = data.employees
     .map(
       (e) =>
@@ -175,24 +169,47 @@ function init() {
   });
   $("employeeSelect").addEventListener("change", loadEditor);
   $("shiftDate").addEventListener("change", loadEditor);
-  $("shiftForm").addEventListener("submit", saveAssignment);
-  $("addSegmentBtn").addEventListener("click", addSegment);
+  $("shiftForm").addEventListener("submit", saveDayRecord);
+  $("dayStatus").addEventListener("change", toggleDayEditor);
   $("absenceForm").addEventListener("submit", saveAbsence);
+  $("closeShiftDialog").addEventListener("click", () =>
+    $("shiftDialog").close(),
+  );
+  $("cancelShiftDialog").addEventListener("click", () =>
+    $("shiftDialog").close(),
+  );
+  $("addSegmentBtn").addEventListener("click", addSegment);
   $("projectForm").addEventListener("submit", saveProject);
-  $("overtimeForm").addEventListener("submit", saveOvertime);
+  $("openProjectDialog").addEventListener("click", () => {
+    $("projectMessage").textContent = "";
+    $("projectDialog").showModal();
+    $("projectName").focus();
+  });
+  $("closeProjectDialog").addEventListener("click", () =>
+    $("projectDialog").close(),
+  );
+  $("cancelProjectDialog").addEventListener("click", () =>
+    $("projectDialog").close(),
+  );
   $("validateBtn").addEventListener("click", validateAndShow);
   $("aiBtn").addEventListener("click", openAiDialog);
   $("closeAiBtn").addEventListener("click", () => $("aiDialog").close());
   $("applyAiBtn").addEventListener("click", applyAiDraft);
   $("shiftDate").value = dateInput.value;
-  $("absenceStart").value = dateInput.value;
-  $("absenceEnd").value = dateInput.value;
   $("projectStart").value = dateInput.value;
   $("projectEnd").value = addDays(dateInput.value, 20);
-  $("overtimeDate").value = dateInput.value;
   ensureDefaultAssignments();
   render();
   loadEditor();
+}
+function escapeHtml(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (ch) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        ch
+      ],
+  );
 }
 function render() {
   const days = dates(),
@@ -213,23 +230,30 @@ function render() {
             absence = absenceFor(e.id, day),
             project = projectFor(e.id, day);
           let label = "",
-            title = "";
+            title = "",
+            classes = "empty-day";
           if (absence) {
             label = absence.kind === "sick" ? "SAIRAS" : "VAPAA";
-            title = typeNames[absence.kind] || "Poissaolo";
+            title = `${typeNames[absence.kind] || "Poissaolo"} · klikkaa muokataksesi`;
+            classes = absence.kind;
           } else if (project) {
             label = "PROJEKTI";
-            title = project.name;
+            title = `${project.name} · klikkaa muokataksesi`;
+            classes = "project";
           } else if (a) {
             label = a.segments
               .map(
                 (s) =>
                   `${s.start}–${s.end} ${department(s.departmentId)?.name || s.departmentId}`,
               )
-              .join("\n");
-            title = "Muokkaa päivän osastoja ja työaikoja";
-          } else label = "Ei merkintää";
-          return `<td><button class="calendar-entry ${absence ? absence.kind : project ? "project" : "work"}" data-edit="${e.id}|${day}" title="${title}">${label}</button></td>`;
+              .join("\\n");
+            title = "Klikkaa muokataksesi päivän työjaksoja";
+            classes = a.segments.map((s) => `dep-${s.departmentId}`).join(" ");
+          } else {
+            label = "Ei merkintää";
+            title = "Klikkaa lisätäksesi päivän työjakson";
+          }
+          return `<td><button class="calendar-entry ${classes}" data-edit="${e.id}|${day}" title="${title}">${label}</button></td>`;
         })
         .join("");
       rows.push(
@@ -246,6 +270,7 @@ function render() {
         $("employeeSelect").value = id;
         $("shiftDate").value = day;
         loadEditor();
+        $("shiftDialog").showModal();
       }),
     );
   $("stats").innerHTML =
@@ -254,38 +279,94 @@ function render() {
     ? data.projects
         .map(
           (p) =>
-            `<li>${p.name}: ${employee(p.employeeId)?.name || "?"} · ${p.start}–${p.end} (kokopäiväinen)</li>`,
+            `<li class="project-item"><span><strong>${escapeHtml(p.name)}</strong><br>${escapeHtml(employee(p.employeeId)?.name || "?")} · ${p.start}–${p.end} (kokopäiväinen)</span><span class="project-actions"><button type="button" class="button secondary" data-edit-project="${p.id}">Muokkaa</button><button type="button" class="button danger" data-remove-project="${p.id}">Poista työntekijä</button></span></li>`,
         )
         .join("")
     : `<li class="empty">Ei projektivarauksia.</li>`;
-  $("overtimeList").innerHTML = data.employees
-    .map((e) => {
-      const earned = data.overtime
-          .filter((x) => x.employeeId === e.id)
-          .reduce((s, x) => s + Number(x.hours || 0), 0),
-        used = data.absences
-          .filter((x) => x.employeeId === e.id && x.kind === "dayOff")
-          .reduce((s, x) => s + Number(x.hoursUsed || 0), 0);
-      return `<li>${e.name}: ${earned - used} h jäljellä (${earned} h kertynyt, ${used} h käytetty)</li>`;
-    })
-    .join("");
+  $("projectsList")
+    .querySelectorAll("[data-remove-project]")
+    .forEach((button) =>
+      button.addEventListener("click", () => {
+        const p = data.projects.find(
+          (x) => x.id === Number(button.dataset.removeProject),
+        );
+        if (
+          !p ||
+          !confirm(
+            `Poistetaanko ${employee(p.employeeId)?.name || "työntekijä"} projektista "${p.name}"?`,
+          )
+        )
+          return;
+        data.projects = data.projects.filter((x) => x.id !== p.id);
+        save();
+        ensureDefaultAssignments();
+        render();
+        loadEditor();
+      }),
+    );
+  $("projectsList")
+    .querySelectorAll("[data-edit-project]")
+    .forEach((button) =>
+      button.addEventListener("click", () => {
+        const p = data.projects.find(
+          (x) => x.id === Number(button.dataset.editProject),
+        );
+        if (!p) return;
+        const name = prompt("Projektin nimi:", p.name);
+        if (name === null) return;
+        const start = prompt("Projektin aloituspäivä (VVVV-KK-PP):", p.start);
+        if (start === null) return;
+        const end = prompt("Projektin päättymispäivä (VVVV-KK-PP):", p.end);
+        if (end === null) return;
+        if (
+          !name.trim() ||
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(start) ||
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(end) ||
+          end < start
+        ) {
+          alert("Tarkista projektin nimi ja päivämäärät.");
+          return;
+        }
+        p.name = name.trim();
+        p.start = start;
+        p.end = end;
+        save();
+        ensureDefaultAssignments();
+        render();
+        loadEditor();
+      }),
+    );
 }
 function loadEditor() {
-  const id = Number($("employeeSelect").value),
-    day = $("shiftDate").value,
-    a = assignmentFor(id, day);
-  editorSegments = (a?.segments || []).map((s) => ({ ...s }));
+  const id = Number($("employeeSelect").value);
+  const day = $("shiftDate").value;
+  const a = assignmentFor(id, day);
+  const absent = absenceFor(id, day);
+  const project = projectFor(id, day);
+
+  editorSegments = (a?.segments || []).map((segment) => ({ ...segment }));
+  $("dayStatus").value = absent ? absent.kind : "work";
+  $("shiftDialogTitle").textContent =
+    `${employee(id)?.name || "Työntekijä"} · ${day}`;
+
+  $("editorNotice").textContent = project
+    ? `Tälle päivälle on projektivaraus: ${project.name}. Poista projektivaraus projektiosiosta ennen työpäivän lisäämistä.`
+    : absent
+      ? `Tälle päivälle on kirjattu ${typeNames[absent.kind] || "poissaolo"}. Voit vaihtaa merkinnän tyypin tästä ikkunasta.`
+      : "Valitse työpäivä, sairauspoissaolo tai vapaapäivä.";
+
+  $("formMessage").textContent = "Normaali työpäivä on 08:00–16:00.";
   renderSegments();
-  const absent = absenceFor(id, day),
-    project = projectFor(id, day);
-  $("editorNotice").textContent = absent
-    ? `Tälle päivälle on kirjattu ${typeNames[absent.kind] || "poissaolo"}.`
-    : project
-      ? `Tälle päivälle on kokopäiväinen projektivaraus: ${project.name}.`
-      : employee(id)?.role
-        ? "Koko päivä merkitään Yhteisiin tehtäviin; päivänsisäistä ajankäyttöä ei kirjata."
-        : "Normaali työpäivä on yhteensä 8 tuntia (08:00–16:00).";
+  toggleDayEditor();
 }
+
+function toggleDayEditor() {
+  const isWork = $("dayStatus").value === "work";
+  $("workEditorFields").hidden = !isWork;
+  $("addSegmentBtn").hidden =
+    !isWork || Boolean(employee($("employeeSelect").value)?.role);
+}
+
 function renderSegments() {
   const person = employee($("employeeSelect").value);
   const isLeader = Boolean(person?.role);
@@ -417,37 +498,119 @@ function validateSegments(person, segments) {
     );
   return problems;
 }
-function saveAssignment(ev) {
+function removeAbsenceForDay(employeeId, day) {
+  const remaining = [];
+
+  for (const absence of data.absences) {
+    if (
+      absence.employeeId !== employeeId ||
+      !inRange(day, absence.start, absence.end)
+    ) {
+      remaining.push(absence);
+      continue;
+    }
+
+    if (absence.start < day) {
+      const before = {
+        ...absence,
+        id: Date.now() + remaining.length,
+        end: addDays(day, -1),
+      };
+      remaining.push(before);
+    }
+
+    if (day < absence.end) {
+      const after = {
+        ...absence,
+        id: Date.now() + remaining.length + 1,
+        start: addDays(day, 1),
+      };
+      remaining.push(after);
+    }
+  }
+
+  data.absences = remaining;
+}
+
+function saveDayRecord(ev) {
   ev.preventDefault();
-  readSegmentsFromEditor();
-  const id = Number($("employeeSelect").value),
-    day = $("shiftDate").value,
-    p = employee(id);
-  if (!isWeekday(day))
+
+  const id = Number($("employeeSelect").value);
+  const day = $("shiftDate").value;
+  const person = employee(id);
+  const status = $("dayStatus").value;
+  const existingProject = projectFor(id, day);
+
+  if (!day || !person) {
+    return message("formMessage", "Valitse työntekijä ja päivämäärä.");
+  }
+
+  if (existingProject) {
+    return message(
+      "formMessage",
+      "Työntekijällä on tälle päivälle projektivaraus. Poista projektivaraus ensin projektiosiosta.",
+    );
+  }
+
+  if (status === "sick" || status === "dayOff") {
+    const absence = {
+      id: Date.now(),
+      employeeId: id,
+      start: day,
+      end: day,
+      kind: status,
+    };
+
+    removeAbsenceForDay(id, day);
+    data.absences.push(absence);
+    data.assignments = data.assignments.filter(
+      (assignment) =>
+        !(assignment.employeeId === id && assignment.date === day),
+    );
+
+    save();
+    render();
+    $("shiftDialog").close();
+    return;
+  }
+
+  if (!isWeekday(day)) {
     return message(
       "formMessage",
       "Normaalityö kirjataan arkipäiville (ma–pe).",
     );
-  if (absenceFor(id, day) || projectFor(id, day))
-    return message(
-      "formMessage",
-      "Työntekijällä on tälle päivälle poissaolo tai kokopäiväinen projektivaraus.",
-    );
-  const problems = validateSegments(p, editorSegments);
-  if (problems.length) return message("formMessage", problems.join(" "));
+  }
+
+  readSegmentsFromEditor();
+
+  const segments = person.role
+    ? [{ departmentId: "shared", start: "08:00", end: "16:00" }]
+    : editorSegments;
+
+  const problems = validateSegments(person, segments);
+  if (problems.length) {
+    return message("formMessage", problems.join(" "));
+  }
+
+  removeAbsenceForDay(id, day);
+
   const old = assignmentFor(id, day);
-  if (old) old.segments = editorSegments;
-  else
+  if (old) {
+    old.segments = segments;
+  } else {
     data.assignments.push({
       id: Date.now(),
       employeeId: id,
       date: day,
-      segments: editorSegments,
+      segments,
     });
+  }
+
   save();
   render();
-  message("formMessage", "Päivän osastot ja työajat tallennettu.");
+  $("shiftDialog").close();
 }
+
 function message(id, text) {
   $(id).textContent = text;
 }
@@ -465,12 +628,6 @@ function saveAbsence(ev) {
       "absenceMessage",
       "Päättymispäivä ei voi olla ennen alkupäivää.",
     );
-  if (a.kind === "dayOff") {
-    let hours = 0;
-    for (let d = a.start; d <= a.end; d = addDays(d, 1))
-      if (isWeekday(d)) hours += 8;
-    a.hoursUsed = hours;
-  }
   data.absences.push(a);
   data.assignments = data.assignments.filter(
     (x) => x.employeeId !== a.employeeId || !inRange(x.date, a.start, a.end),
@@ -480,53 +637,62 @@ function saveAbsence(ev) {
   render();
   message(
     "absenceMessage",
-    a.hoursUsed
-      ? `Vapaapäivä tallennettu; saldoa käytetään ${a.hoursUsed} h.`
-      : "Poissaolo tallennettu.",
+    a.kind === "dayOff" ? "Vapaapäivä tallennettu." : "Poissaolo tallennettu.",
   );
 }
 function saveProject(ev) {
   ev.preventDefault();
-  const employeeId = Number($("projectEmployee").value),
-    projectDepartmentId =
+  const name = $("projectName").value.trim(),
+    start = $("projectStart").value,
+    end = $("projectEnd").value,
+    employeeIds = Array.from(
+      $("projectEmployeeList").querySelectorAll(
+        'input[type="checkbox"]:checked',
+      ),
+      (input) => Number(input.value),
+    );
+  if (!name || !start || !end || end < start)
+    return message("projectMessage", "Anna nimi ja kelvollinen aikaväli.");
+  if (!employeeIds.length)
+    return message(
+      "projectMessage",
+      "Valitse vähintään yksi projektiin osallistuva henkilö.",
+    );
+  const nextId = Math.max(
+    Date.now(),
+    ...data.projects.map((p) => Number(p.id) || 0).map((id) => id + 1),
+  );
+  const projects = employeeIds.map((employeeId, index) => {
+    const projectDepartmentId =
       employee(employeeId)?.departments.find((id) => id !== "shared") ||
       "shared";
-  const p = {
-    id: Date.now(),
-    name: $("projectName").value.trim(),
-    employeeId,
-    departmentId: projectDepartmentId,
-    start: $("projectStart").value,
-    end: $("projectEnd").value,
-  };
-  if (!p.name || p.end < p.start)
-    return message("projectMessage", "Anna nimi ja kelvollinen aikaväli.");
-  data.projects.push(p);
+    return {
+      id: nextId + index,
+      name,
+      employeeId,
+      departmentId: projectDepartmentId,
+      start,
+      end,
+    };
+  });
+  data.projects.push(...projects);
   data.assignments = data.assignments.filter(
-    (a) => a.employeeId !== p.employeeId || !inRange(a.date, p.start, p.end),
+    (a) => !employeeIds.includes(a.employeeId) || !inRange(a.date, start, end),
   );
   save();
   ensureDefaultAssignments();
   render();
-  message("projectMessage", "Kokopäiväinen projektivaraus tallennettu.");
-}
-function saveOvertime(ev) {
-  ev.preventDefault();
-  const hours = Number($("overtimeHours").value);
-  if (!Number.isFinite(hours) || hours <= 0)
-    return message("overtimeMessage", "Anna positiivinen tuntimäärä.");
-  data.overtime.push({
-    id: Date.now(),
-    employeeId: Number($("overtimeEmployee").value),
-    date: $("overtimeDate").value,
-    hours,
-  });
-  save();
-  render();
+  $("projectName").value = "";
+  $("projectEmployeeList")
+    .querySelectorAll('input[type="checkbox"]')
+    .forEach((input) => {
+      input.checked = false;
+    });
   message(
-    "overtimeMessage",
-    `${hours} ylityötuntia kirjattu 1:1 vapaatunneiksi.`,
+    "projectMessage",
+    `Projektivaraus tallennettu ${employeeIds.length} henkilölle. Voit luoda samasta ikkunasta seuraavan projektin.`,
   );
+  $("projectName").focus();
 }
 function validate() {
   const issues = [],
@@ -600,19 +766,6 @@ function validate() {
         text: `${e.name}: työjakso osuu poissaoloon tai projektivaraukseen (${a.date}).`,
       });
   }
-  for (const e of data.employees) {
-    const earned = data.overtime
-        .filter((x) => x.employeeId === e.id)
-        .reduce((s, x) => s + Number(x.hours || 0), 0),
-      used = data.absences
-        .filter((x) => x.employeeId === e.id && x.kind === "dayOff")
-        .reduce((s, x) => s + Number(x.hoursUsed || 0), 0);
-    if (used > earned)
-      issues.push({
-        type: "error",
-        text: `${e.name}: vapaasaldo alittaa nollan (${earned} h kertynyt, ${used} h käytetty).`,
-      });
-  }
   for (let i = 0; i < data.projects.length; i++) {
     const p = data.projects[i],
       e = employee(p.employeeId);
@@ -666,7 +819,6 @@ async function openAiDialog() {
         absences: data.absences,
         projects: data.projects,
         existingAssignments: data.assignments,
-        overtime: data.overtime,
       }),
     });
     const result = await response.json();
@@ -674,14 +826,31 @@ async function openAiDialog() {
     if (!Array.isArray(result.assignments))
       throw Error("AI-vastaus ei sisältänyt ehdotusta.");
     aiDraft = result;
+    const unfilled = Array.isArray(result.unfilled) ? result.unfilled : [];
+    const counts = {};
+    result.assignments.forEach((a) =>
+      [...new Set((a.segments || []).map((s) => s.departmentId))].forEach(
+        (id) => (counts[id] = (counts[id] || 0) + 1),
+      ),
+    );
     $("aiStatus").textContent =
-      `Ehdotus valmis: ${result.assignments.length} työntekijäpäivää. Tarkista ja hyväksy.`;
-    $("aiOutput").textContent = JSON.stringify(result, null, 2);
+      `Ehdotus valmis: ${result.assignments.length} työntekijäpäivää. Tarkista muutokset ennen hyväksymistä.`;
+    $("aiSummary").innerHTML =
+      `<div class="ai-metrics"><div class="ai-metric"><strong>${result.assignments.length}</strong><span>Työntekijäpäivää</span></div><div class="ai-metric"><strong>${unfilled.length}</strong><span>Täyttämätöntä tarvetta</span></div></div><h3>Ehdotetut sijoitukset</h3><ul class="ai-departments">${
+        Object.entries(counts)
+          .map(
+            ([id, count]) =>
+              `<li><i class="department-dot dep-dot-${escapeHtml(id)}"></i>${escapeHtml(department(id)?.name || id)}<strong>${count}</strong></li>`,
+          )
+          .join("") || "<li>Ei uusia sijoituksia.</li>"
+      }</ul>${unfilled.length ? `<div class="ai-warning"><strong>Täyttämättömät tarpeet</strong><ul>${unfilled.map((x) => `<li>${escapeHtml(typeof x === "string" ? x : JSON.stringify(x))}</li>`).join("")}</ul></div>` : ""}${Array.isArray(result.notes) && result.notes.length ? `<div class="ai-notes"><strong>AI:n perustelut</strong><ul>${result.notes.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>` : ""}<p class="ai-footnote">Ehdotusta ei ole vielä tallennettu. Hyväksyminen suorittaa sovelluksen omat tarkistukset.</p>`;
+    $("aiOutput").textContent = "";
     $("applyAiBtn").disabled = false;
   } catch (e) {
     $("aiStatus").textContent = "Ehdotuksen muodostaminen epäonnistui.";
-    $("aiOutput").textContent =
-      e.message + "\n\nTarkista Apache/PHP ja OPENAI_API_KEY.";
+    $("aiSummary").innerHTML =
+      `<div class="ai-warning">${escapeHtml(e.message)}<br><small>Tarkista PHP-palvelin ja OPENAI_API_KEY.</small></div>`;
+    $("aiOutput").textContent = "";
   }
 }
 function applyAiDraft() {
@@ -725,7 +894,9 @@ function applyAiDraft() {
           errors.push(`${e.name}: ehdotuksesta puuttuu työpäivä ${day}.`);
   if (errors.length) {
     $("aiStatus").textContent = "Ehdotus ei läpäissyt tarkistusta.";
-    $("aiOutput").textContent = errors.join("\n");
+    $("aiSummary").innerHTML =
+      `<div class="ai-warning"><strong>Ehdotus ei kelpaa</strong><ul>${errors.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`;
+    $("aiOutput").textContent = "";
     return;
   }
   const prev = data.assignments;
@@ -735,7 +906,9 @@ function applyAiDraft() {
     data.assignments = prev;
     $("aiStatus").textContent =
       "Ehdotus hylättiin deterministisessä validoinnissa.";
-    $("aiOutput").textContent = issues.map((i) => i.text).join("\n");
+    $("aiSummary").innerHTML =
+      `<div class="ai-warning"><strong>Ehdotus hylättiin tarkistuksessa</strong><ul>${issues.map((i) => `<li>${escapeHtml(i.text)}</li>`).join("")}</ul></div>`;
+    $("aiOutput").textContent = "";
     return;
   }
   save();

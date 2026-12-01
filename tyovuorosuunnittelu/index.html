@@ -6,18 +6,22 @@
     <title>Työvuorosuunnittelu</title>
     <link rel="stylesheet" href="style.css" />
   </head>
+
   <body>
     <header class="topbar">
       <div>
         <p class="eyebrow">AI-AVUSTEINEN AIKATAULUTUS</p>
         <h1>Työvuorosuunnittelu</h1>
       </div>
+
       <div class="period">
-        <label for="startDate">21 päivän jakson aloituspäivä</label
-        ><input id="startDate" type="date" />
+        <label for="startDate">21 päivän jakson aloituspäivä</label>
+        <input id="startDate" type="date" />
       </div>
     </header>
+
     <main>
+      <!-- Työvuorolistan työkalut -->
       <section class="toolbar">
         <div>
           <h2>Työvuorolista</h2>
@@ -25,144 +29,280 @@
             Normaalityö 08:00–16:00 · Muutokset tallentuvat tähän selaimeen
           </p>
         </div>
+
         <div class="actions">
           <button id="validateBtn" class="button secondary">
-            Tarkista lista</button
-          ><button id="aiBtn" class="button primary">Luo AI-ehdotus</button>
+            Tarkista lista
+          </button>
+          <button id="aiBtn" class="button primary">Luo AI-ehdotus</button>
         </div>
       </section>
+
+      <!-- Tilastot -->
       <section class="stats" id="stats"></section>
+
+      <!-- Työvuorokalenteri -->
       <section class="panel">
-        <div class="panel-heading">
-          <h3>21 päivän kalenteri</h3>
-          <span class="muted"
-            >Kaikki työntekijät on oletuksena aikataulutettu arkipäiviksi
-            08:00–16:00. Tavallisten työntekijöiden osastojaksoja voi muokata;
-            H12–H14 merkitään aina Yhteisiin tehtäviin.</span
-          >
+        <div class="calendar-legend">
+          <span>
+            <i class="legend-swatch dep-swatch-internal"></i>
+            Sisäinen kehitys
+          </span>
+          <span>
+            <i class="legend-swatch dep-swatch-ecommerce"></i>
+            Verkkokauppa
+          </span>
+          <span>
+            <i class="legend-swatch dep-swatch-shared"></i>
+            Yhteiset tehtävät
+          </span>
+          <span>
+            <i class="legend-swatch project-swatch"></i>
+            Projekti
+          </span>
+          <span>
+            <i class="legend-swatch empty-swatch"></i>
+            Vapaa / ei merkintää
+          </span>
+          <span>
+            <i class="legend-swatch sick-swatch"></i>
+            Sairauspoissaolo
+          </span>
         </div>
-        <div class="table-wrap"><table id="scheduleTable"></table></div>
+
+        <div class="table-wrap">
+          <table id="scheduleTable"></table>
+        </div>
       </section>
-      <section class="lower-grid">
-        <section class="panel">
-          <div class="panel-heading"><h3>Muokkaa päivän työjaksoja</h3></div>
-          <form id="shiftForm" class="form-grid">
-            <label
-              >Työntekijä<select id="employeeSelect" required></select></label
-            ><label
-              >Päivämäärä<input id="shiftDate" type="date" required
-            /></label>
+
+      <!-- Työpäivän muokkausikkuna -->
+      <dialog id="shiftDialog" class="shift-dialog">
+        <form id="shiftForm" class="form-grid">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">KALENTERIMERKINNÄN MUOKKAUS</p>
+              <h2 id="shiftDialogTitle">Muokkaa työpäivää</h2>
+            </div>
+
+            <button
+              type="button"
+              class="dialog-x"
+              id="closeShiftDialog"
+              aria-label="Sulje"
+            >
+              ×
+            </button>
+          </div>
+
+          <label>
+            Työntekijä
+            <select id="employeeSelect" required></select>
+          </label>
+
+          <label>
+            Päivämäärä
+            <input id="shiftDate" type="date" required />
+          </label>
+
+          <label>
+            Merkinnän tyyppi
+            <select id="dayStatus">
+              <option value="work">Työpäivä / osastojaksot</option>
+              <option value="sick">Sairauspoissaolo</option>
+              <option value="dayOff">Vapaapäivä</option>
+            </select>
+          </label>
+
+          <div id="workEditorFields">
             <div class="segment-editor" id="segmentEditor"></div>
+
             <button id="addSegmentBtn" class="button secondary" type="button">
               Lisää osastojakso
             </button>
-            <div class="form-actions">
-              <button class="button primary">Tallenna työpäivä</button>
-            </div>
-            <p class="muted form-note" id="formMessage">
-              Normaali työpäivä on yhteensä 8 tuntia (08:00–16:00).
-            </p>
-            <p class="muted form-note" id="editorNotice"></p>
-          </form>
-        </section>
-        <section class="panel">
-          <div class="panel-heading"><h3>Poissaolo</h3></div>
-          <form id="absenceForm" class="form-grid">
-            <label>Työntekijä<select id="absenceEmployee"></select></label
-            ><label
-              >Tyyppi<select id="absenceType">
-                <option value="sick">Sairauspoissaolo</option>
-                <option value="dayOff">Vapaapäivä</option>
-              </select></label
-            ><label>Alkaa<input id="absenceStart" type="date" required /></label
-            ><label
-              >Päättyy<input id="absenceEnd" type="date" required
-            /></label>
-            <div class="form-actions">
-              <button class="button primary">Tallenna poissaolo</button>
-            </div>
-            <p id="absenceMessage" class="muted form-note"></p>
-          </form>
-        </section>
+          </div>
+
+          <p class="muted form-note" id="editorNotice"></p>
+
+          <p class="muted form-note" id="formMessage">
+            Normaali työpäivä on 08:00–16:00.
+          </p>
+
+          <div class="dialog-actions">
+            <button class="button primary" type="submit">
+              Tallenna merkintä
+            </button>
+
+            <button
+              class="button secondary"
+              id="cancelShiftDialog"
+              type="button"
+            >
+              Peruuta
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Kokopäiväiset projektivaraukset -->
+      <section class="panel">
+        <div class="panel-heading">
+          <h3>Projektivaraukset</h3>
+          <button id="openProjectDialog" class="button primary" type="button">
+            Luo projekti
+          </button>
+        </div>
+
+        <ul id="projectsList" class="issues"></ul>
       </section>
-      <section class="lower-grid">
-        <section class="panel">
-          <div class="panel-heading"><h3>Kokopäiväinen projektivaraus</h3></div>
-          <form id="projectForm" class="form-grid">
-            <label>Projektin nimi<input id="projectName" required /></label
-            ><label>Työntekijä<select id="projectEmployee"></select></label
-            ><label
-              >Osasto<input
-                id="projectDepartmentLabel"
-                value="Projektityö (ei lasketa miehitykseen)"
-                disabled /><select
-                id="projectDepartment"
-                hidden
-              ></select></label
-            ><label>Alkaa<input id="projectStart" type="date" required /></label
-            ><label
-              >Päättyy<input id="projectEnd" type="date" required
-            /></label>
-            <div class="form-actions">
-              <button class="button primary">Varaa työntekijä</button>
+
+      <dialog id="projectDialog" class="project-dialog">
+        <form id="projectForm" class="form-grid">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">KOKOPÄIVÄINEN PROJEKTIVARAUS</p>
+              <h2>Uusi projekti</h2>
             </div>
-            <p id="projectMessage" class="muted form-note"></p>
-          </form>
-          <ul id="projectsList" class="issues"></ul>
-        </section>
-        <section class="panel">
-          <div class="panel-heading"><h3>Ylityötunnit → vapaa 1:1</h3></div>
-          <form id="overtimeForm" class="form-grid">
-            <label>Työntekijä<select id="overtimeEmployee"></select></label
-            ><label>Päivä<input id="overtimeDate" type="date" required /></label
-            ><label
-              >Ylityötunnit<input
-                id="overtimeHours"
-                type="number"
-                min="0.25"
-                step="0.25"
-                required
-            /></label>
-            <div class="form-actions">
-              <button class="button primary">Kirjaa tunnit</button>
-            </div>
-            <p id="overtimeMessage" class="muted form-note"></p>
-          </form>
-          <ul id="overtimeList" class="issues"></ul>
-        </section>
+
+            <button
+              type="button"
+              class="dialog-x"
+              id="closeProjectDialog"
+              aria-label="Sulje"
+            >
+              ×
+            </button>
+          </div>
+
+          <label class="project-name-field">
+            Projektin nimi
+            <input id="projectName" required />
+          </label>
+
+          <label>
+            Alkaa
+            <input id="projectStart" type="date" required />
+          </label>
+
+          <label>
+            Päättyy
+            <input id="projectEnd" type="date" required />
+          </label>
+
+          <fieldset id="projectParticipants" class="project-participants">
+            <legend>Projektissa mukana olevat henkilöt</legend>
+            <div id="projectEmployeeList" class="project-employee-list"></div>
+          </fieldset>
+
+          <p id="projectMessage" class="muted form-note" aria-live="polite"></p>
+
+          <div class="dialog-actions">
+            <button class="button primary" type="submit">
+              Tallenna projekti
+            </button>
+            <button
+              class="button secondary"
+              id="cancelProjectDialog"
+              type="button"
+            >
+              Sulje
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Poissaolot -->
+      <section class="panel">
+        <div class="panel-heading">
+          <h3>Poissaolo</h3>
+        </div>
+
+        <form id="absenceForm" class="form-grid">
+          <label>
+            Työntekijä
+            <select id="absenceEmployee"></select>
+          </label>
+
+          <label>
+            Tyyppi
+            <select id="absenceType">
+              <option value="sick">Sairauspoissaolo</option>
+              <option value="dayOff">Vapaapäivä</option>
+            </select>
+          </label>
+
+          <label>
+            Alkaa
+            <input id="absenceStart" type="date" required />
+          </label>
+
+          <label>
+            Päättyy
+            <input id="absenceEnd" type="date" required />
+          </label>
+
+          <div class="form-actions">
+            <button class="button primary" type="submit">
+              Tallenna poissaolo
+            </button>
+          </div>
+
+          <p id="absenceMessage" class="muted form-note"></p>
+        </form>
       </section>
+
+      <!-- Tarkistukset -->
       <section class="panel">
         <div class="panel-heading">
           <h3>Tarkistukset</h3>
           <span class="muted" id="issueCount">Ei tarkistettu</span>
         </div>
+
         <ul id="issues" class="issues">
           <li class="empty">Paina “Tarkista lista” nähdäksesi ongelmat.</li>
         </ul>
       </section>
+
+      <!-- Esimerkkiorganisaatio -->
       <section class="panel">
         <div class="panel-heading">
           <h3>Esimerkkiorganisaatio</h3>
-          <span class="muted">Muokattavat lähtötiedot: js/data.js</span>
         </div>
+
         <div id="people" class="people"></div>
       </section>
     </main>
-    <dialog id="aiDialog">
+
+    <!-- AI-ehdotusikkuna -->
+    <dialog id="aiDialog" class="ai-dialog">
       <form method="dialog" class="dialog-close">
         <button aria-label="Sulje">×</button>
       </form>
-      <h2>AI-ehdotus</h2>
-      <p id="aiStatus" class="muted">
-        Tekoäly ehdottaa; käyttäjä tarkistaa ja hyväksyy.
-      </p>
-      <pre id="aiOutput"></pre>
-      <div class="actions">
+
+      <div class="ai-dialog-heading">
+        <span class="eyebrow">AI-AVUSTEINEN SUUNNITTELU</span>
+        <h2>Työvuoroehdotus</h2>
+
+        <p id="aiStatus" class="muted">
+          Tekoäly ehdottaa; käyttäjä tarkistaa ja hyväksyy.
+        </p>
+      </div>
+
+      <div id="aiSummary" class="ai-summary">
+        <p class="muted">Ehdotusta muodostetaan...</p>
+      </div>
+
+      <pre id="aiOutput" hidden></pre>
+
+      <div class="ai-dialog-actions">
         <button id="applyAiBtn" class="button primary" disabled>
-          Hyväksy ehdotus</button
-        ><button id="closeAiBtn" class="button secondary">Sulje</button>
+          Hyväksy ehdotus
+        </button>
+
+        <button id="closeAiBtn" class="button secondary">Sulje</button>
       </div>
     </dialog>
+
+    <!-- JavaScript -->
     <script src="js/data.js"></script>
     <script src="js/app.js"></script>
   </body>

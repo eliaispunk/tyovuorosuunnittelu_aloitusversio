@@ -12,7 +12,7 @@ $raw = file_get_contents('php://input');
 if (strlen($raw) > 300000) respond(413, ['error' => 'Pyyntö on liian suuri.']);
 $input = json_decode($raw, true);
 if (!is_array($input)) respond(400, ['error' => 'Virheellinen JSON-pyyntö.']);
-foreach (['dates','departments','employees','absences','projects','existingAssignments','overtime'] as $field)
+foreach (['dates','departments','employees','absences','projects','existingAssignments'] as $field)
     if (!isset($input[$field]) || !is_array($input[$field])) $input[$field] = [];
 $instructions = <<<'PROMPT'
 Olet työvuorosuunnittelun avustaja. Laadi kokonainen ehdotus annetulle 21 päivän jaksolle.
@@ -26,7 +26,7 @@ Säännöt:
 - Pomo ja tiiminvetäjät auttavat päivän aikana sisäistä kehitystä tai verkkokauppaa tarpeen mukaan, mutta tätä ei aikatauluteta eikä lasketa varsinaisten osastojen miehitykseen.
 - Osastojen "internal" ja "ecommerce" miehityksen pitää olla vähintään 4 työntekijää samanaikaisesti jokaisena työpäivän kellonaikana. Laske henkilö vain hänen työjaksojensa varsinaiselle osastolle. "shared"-päiviä ei lasketa kummankaan miehitykseen.
 - Käytä vain annettuja työntekijöitä ja osastoja. Älä anna henkilölle useaa assignments-riviä samalle päivälle. Älä sijoita työntekijää poissaoloon tai projektiaikaan.
-- Projektit ovat kokopäiväisiä. Ylityöt kertyvät vapaaksi suhteella 1:1; älä ehdota palkanlaskentaa.
+- Projektit ovat kokopäiväisiä.
 - Tasaa osastot niin, että minimimiehitys täyttyy. Jos se ei onnistu, kerro vajaus unfilled-listassa.
 - Käyttäjä tarkastaa ja hyväksyy ehdotuksen. Älä väitä sen tallentuneen.
 PROMPT;
