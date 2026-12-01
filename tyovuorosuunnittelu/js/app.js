@@ -13,6 +13,8 @@ const data = savedData
 data.absences ||= [];
 data.projects ||= [];
 data.assignments ||= [];
+data.departments ||= [];
+data.employees ||= [];
 const legacyProjectGroups = new Map();
 for (const project of data.projects) {
   if (
@@ -26,17 +28,31 @@ for (const project of data.projects) {
     legacyProjectGroups.set(key, `legacy-${project.id}`);
   project.groupId = legacyProjectGroups.get(key);
 }
-if (!data.departments.some((d) => d.id === "shared"))
-  data.departments.push({
-    id: "shared",
-    name: "Yhteiset tehtävät",
-    minimumStaff: 1,
-  });
 for (const defaultDepartment of INITIAL_DATA.departments) {
   const department = data.departments.find(
     (item) => item.id === defaultDepartment.id,
   );
-  if (department) department.minimumStaff = defaultDepartment.minimumStaff;
+  if (!department) {
+    data.departments.push(structuredClone(defaultDepartment));
+    continue;
+  }
+  department.minimumStaff = defaultDepartment.minimumStaff;
+}
+for (const defaultEmployee of INITIAL_DATA.employees) {
+  const existing = data.employees.find(
+    (person) => Number(person.id) === defaultEmployee.id,
+  );
+  if (!existing) {
+    data.employees.push(structuredClone(defaultEmployee));
+    continue;
+  }
+  existing.departments ||= [];
+  existing.skills = [
+    ...new Set([
+      ...(Array.isArray(existing.skills) ? existing.skills : []),
+      ...(defaultEmployee.skills || []),
+    ]),
+  ];
 }
 for (const [id, role] of [
   [12, "Pomo"],
@@ -171,7 +187,7 @@ function init() {
   $("people").innerHTML = data.employees
     .map(
       (e) =>
-        `<div class="person"><strong>${e.name}</strong><span>${e.role ? `${e.role} · ` : ""}${e.departments.map((id) => department(id)?.name || id).join(", ")}</span></div>`,
+        `<div class="person"><strong>${escapeHtml(e.name)}</strong><span>${e.role ? `${escapeHtml(e.role)} · ` : ""}${e.departments.map((id) => escapeHtml(department(id)?.name || id)).join(", ")}</span>${e.skills?.length ? `<small>Erikoisosaaminen: ${e.skills.map(escapeHtml).join(", ")}</small>` : ""}</div>`,
     )
     .join("");
   dateInput.addEventListener("change", () => {
@@ -303,9 +319,13 @@ function renderProjectParticipants(selectedIds, reasons) {
       const qualifications = person.departments
         .map((id) => department(id)?.name || id)
         .join(", ");
+      const expertise =
+        Array.isArray(person.skills) && person.skills.length
+          ? `Erikoisosaaminen: ${person.skills.join(", ")}`
+          : "Ei kirjattuja erikoistumisia";
       const details = reason
-        ? `AI:n perustelu: ${reason}`
-        : `Osastokelpoisuus: ${qualifications}`;
+        ? `AI:n perustelu: ${reason} · ${expertise}`
+        : `${expertise} · Osastokelpoisuus: ${qualifications}`;
       return `<label class="project-employee-option"><input type="checkbox" value="${person.id}" ${selected.has(person.id) ? "checked" : ""} /><span class="project-employee-copy"><strong>${escapeHtml(person.name)}</strong><small class="${reason ? "project-employee-reason" : ""}">${escapeHtml(details)}</small></span></label>`;
     })
     .join("");
@@ -326,7 +346,8 @@ function validateProjectTeam(employeeIds, start, end, excludeGroupId = "") {
     selected = new Set(employeeIds);
   if (!start || !end || end < start)
     return ["Anna kelvollinen projektin aikaväli."];
-  if (!selected.size) issues.push("Valitse vähintään yksi projektiin osallistuva.");
+  if (!selected.size)
+    issues.push("Valitse vähintään yksi projektiin osallistuva.");
 
   for (const id of selected) {
     const person = employee(id);
@@ -342,9 +363,7 @@ function validateProjectTeam(employeeIds, start, end, excludeGroupId = "") {
           absence.start <= end,
       )
     )
-      issues.push(
-        `${person.name}: projektiaika osuu työntekijän poissaoloon.`,
-      );
+      issues.push(`${person.name}: projektiaika osuu työntekijän poissaoloon.`);
     if (
       data.projects.some(
         (project) =>
@@ -392,8 +411,7 @@ function validateProjectTeam(employeeIds, start, end, excludeGroupId = "") {
       const assignment = assignmentFor(person.id, day);
       const segments = assignment
         ? assignment.segments
-        : !scheduledDays.has(day) ||
-            releasedFromCurrentProject.has(person.id)
+        : !scheduledDays.has(day) || releasedFromCurrentProject.has(person.id)
           ? [
               {
                 departmentId: defaultDepartment(person),
@@ -402,7 +420,10 @@ function validateProjectTeam(employeeIds, start, end, excludeGroupId = "") {
               },
             ]
           : [];
-      available.push({ person, segments: Array.isArray(segments) ? segments : [] });
+      available.push({
+        person,
+        segments: Array.isArray(segments) ? segments : [],
+      });
     }
 
     for (const { department, minimum } of requiredDepartments) {
@@ -415,7 +436,11 @@ function validateProjectTeam(employeeIds, start, end, excludeGroupId = "") {
           ) {
             const startMinute = toMinutes(segment.start);
             const endMinute = toMinutes(segment.end);
-            if (startMinute >= 480 && endMinute <= 960 && endMinute > startMinute) {
+            if (
+              startMinute >= 480 &&
+              endMinute <= 960 &&
+              endMinute > startMinute
+            ) {
               boundaries.add(startMinute);
               boundaries.add(endMinute);
             }
@@ -1108,7 +1133,8 @@ function saveProject(ev) {
   if (validationIssues.length) {
     $("projectValidationMessage").hidden = false;
     $("projectValidationMessage").dataset.state = "invalid";
-    $("projectValidationMessage").innerHTML = `<strong>Tiimi ei täytä ehtoja.</strong><ul>${validationIssues.map((issue) => `<li>${escapeHtml(issue)}</li>`).join("")}</ul>`;
+    $("projectValidationMessage").innerHTML =
+      `<strong>Tiimi ei täytä ehtoja.</strong><ul>${validationIssues.map((issue) => `<li>${escapeHtml(issue)}</li>`).join("")}</ul>`;
     $("projectSubmitButton").disabled = true;
     return;
   }
@@ -1305,8 +1331,7 @@ function formatAiDetail(item) {
   return details.join(" · ") || "Täyttämätön henkilöstötarve.";
 }
 function formatAiNote(note) {
-  if (typeof note === "string" || typeof note === "number")
-    return String(note);
+  if (typeof note === "string" || typeof note === "number") return String(note);
   if (!note || typeof note !== "object") return "";
   const details = [note.message, note.text, note.reason].filter(
     (value) => typeof value === "string",

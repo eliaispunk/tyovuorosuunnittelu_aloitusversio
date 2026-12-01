@@ -32,7 +32,7 @@ Olet projektitiimin suunnittelun avustaja. Ehdota projektin kuvaukseen sopivia n
 Palauta vain JSON muodossa:
 {"team":[{"employeeId":1,"reason":"Lyhyt perustelu osaamisen ja projektin tarpeen perusteella."}],"notes":["Huomio käyttäjälle."]}
 Säännöt:
-- Käytä vain annettuja työntekijöitä. Käytä työntekijän departments-jäsenyyksiä ja role-tietoa ainoana vahvistettuna osaamistietona. Päättele kuvaustekstistä tarvittavat taidot, mutta älä keksi työntekijöille puuttuvia taitoja.
+- Käytä vain annettuja työntekijöitä. Käytä employees.skills-kentän erikoistumisia osaamisen ensisijaisena lähteenä ja departments-jäsenyyksiä henkilön osastokelpoisuutena; role täydentää arviota. Älä keksi työntekijöille taitoja, joita tiedoissa ei ole.
 - Suosittele jokaista tiimin jäsentä erikseen ja perustele hänen sopivuutensa projektin kuvaukseen.
 - Projektitiimin jäsenet ovat kokopäiväisesti projektissa jokaisena arkipäivänä projektin alkamis- ja päättymispäivän välillä. Heitä ei lasketa osastojen normaaliin miehitykseen.
 - Älä ehdota työntekijää, jolla on projektiin osuva poissaolo tai toinen projektivaraus.
@@ -48,6 +48,7 @@ Palauta vain JSON muodossa:
 {"assignments":[{"employeeId":1,"date":"YYYY-MM-DD","segments":[{"departmentId":"internal","start":"08:00","end":"16:00"}]}],"unfilled":[{"departmentId":"internal","date":"YYYY-MM-DD","start":"08:00","end":"16:00","missing":1,"reason":"..."}],"notes":[]}
 Säännöt:
 - Normaali työpäivä on arkipäivisin yhteensä 8 tuntia ajalla 08:00–16:00. Jaa työntekijän päivä useaan peräkkäiseen segmenttiin vain, jos vaihto osastolta toiselle auttaa suunnitelmaa.
+- Sijoita työntekijä vain osastolle, johon hänellä on departments-kelpoisuus. Henkilö, jonka ainoa kelpoisuus on Asiakaspalvelu, sijoitetaan Asiakaspalveluun.
 - Jokaiselle käytettävissä olevalle työntekijälle pitää olla yksi assignments-rivi joka arkipäivälle. Jätä pois päivät, jolloin henkilöllä on poissaolo tai kokopäiväinen projektivaraus.
 - Segmenttien pitää olla 08:00–16:00 välillä, kestää positiivisen ajan, olla päällekkäisyydettömiä ja yhdessä kattaa 8 tuntia.
 - H12 on pomo, H13 ja H14 ovat tiiminvetäjiä. Heidän oletusosastonsa on "shared" (Yhteiset tehtävät). Jos sisäisen kehityksen tai verkkokaupan miehitys muuten alittaisi vähimmäismäärän, voit sijoittaa heidät koko työpäiväksi kyseiseen osastoon heidän kelpoisuuksiensa mukaisesti. Merkitse heidän päivänsä aina yhtenä 08:00–16:00 jaksona äläkä jaa päivää osastojen kesken.
